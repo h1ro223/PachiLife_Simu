@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const SAVE_KEY = 'pachilife_save_v1';
 
 /* ============================================================
@@ -812,6 +812,8 @@ const WORLD = {
     const head = (t) => { g.fillStyle = '#cfe0ff'; g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText(t, 66, 18); };
     ms.forEach((m, i) => cell(i, () => { const slot = TYPES[m.type].slot, N = (l, X) => g.fillText(l, X, 40); g.fillStyle = '#140804'; g.font = 'bold 19px Oswald, sans-serif'; g.textAlign = 'center'; g.fillText(m.id, 29, 19); head(TYPES[m.type].short); g.fillStyle = '#93a4c4'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; if (slot) { N('BIG', 36); N('REG', 100); N('スタート', 192); } else { N('大当り', 48); N('スタート', 172); } g.fillStyle = '#7f90b0'; g.font = 'bold 11px sans-serif'; g.textAlign = 'left'; g.fillText('総', 208, 97); }));
     cell(ms.length, () => { g.fillStyle = '#fff2c8'; g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText('大当り中！', 66, 18); });
+    /* 一時離席中：上の帯に大きく出す */
+    cell(ms.length + 1, () => { g.fillStyle = '#1a0d00'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.fillText('一時離席中', 157, 20); });
     /* 数字：上の段がランプ用、下の段が総回転数用 */
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i < 10; i++) { g.font = 'bold 120px DSEG, monospace'; g.fillText(i, i * 128 + 64, 1790); g.font = 'bold 84px sans-serif'; g.fillText(i, i * 128 + 64, 1954); }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = this.aniso; const n = ms.length, q = new THREE.PlaneGeometry(.45, .176), id = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); this.dlN = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.dlH = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); this.dlH.setUsage(THREE.DynamicDrawUsage); this.dlN.setUsage(THREE.DynamicDrawUsage); q.setAttribute('iI', id); q.setAttribute('iN', this.dlN); q.setAttribute('iH', this.dlH); ms.forEach((m, i) => id.setXY(i, i, TYPES[m.type].slot ? 1 : 0));
@@ -820,9 +822,11 @@ const WORLD = {
         vec4 cell(float i){ i = floor(i + .5); vec2 c = vec2(mod(i, 5.), floor(i / 5. + .001)), q = clamp(p, vec2(.6), vec2(255.4, 99.4)) * ${K.toFixed(5)}; return textureGrad(t, (c * vec2(400., 156.) + q) / 2048., gx * ${(K / 2048).toFixed(8)}, gy * ${(K / 2048).toFixed(8)}); }
         /* c: 真ん中（right > .5 なら右端）、z: 文字の高さ、w: 1文字の幅、row: 数字の段の中心 */
         float num(float v, vec2 c, float z, float w, float row, float em, float right){ v = floor(v + .5); float d = v > 9999.5 ? 5. : v > 999.5 ? 4. : v > 99.5 ? 3. : v > 9.5 ? 2. : 1.; float x = (p.x - c.x) / w + (right > .5 ? d : d * .5), y = (p.y - c.y) / z; if (x < 0. || x >= d || abs(y) > .62) return 0.; float k = d - 1. - floor(x), a = mod(floor(v / pow(10., k) + .002), 10.), s = em / z; return textureGrad(t, vec2(a * 128. + 64. + (fract(x) - .5) * w * s, row + y * em) / 2048., gx * s / 2048., gy * s / 2048.).a; }
-        void main(){ gx = dFdx(p); gy = dFdy(p); float hot = step(.5, h), y = p.y / 100., pu = .5 + .5 * sin(uT * 7.); vec3 c = mix(mix(vec3(.0033, .0086, .0296), vec3(.0015, .003, .0091), y), mix(vec3(.195, .007, .0024), vec3(.023, .0012, .0006), y) * (.75 + .5 * pu), hot);
+        void main(){ gx = dFdx(p); gy = dFdy(p); float aw = step(1.5, h), hot = step(.5, h) - aw, y = p.y / 100., pu = .5 + .5 * sin(uT * 7.); vec3 c = mix(mix(vec3(.0033, .0086, .0296), vec3(.0015, .003, .0091), y), mix(vec3(.195, .007, .0024), vec3(.023, .0012, .0006), y) * (.75 + .5 * pu), hot);
+          /* 離席中：青みどりの画面に、オレンジの帯と枠をゆっくり光らせる */
+          c = mix(c, mix(vec3(.002, .045, .05), vec3(.001, .012, .016), y), aw); float am = aw * max(step(p.y, 25.), max(max(step(p.x, 4.), step(252., p.x)), step(96., p.y))); c = mix(c, vec3(1., .43, .02) * (.80 + .20 * sin(uT * 3.2)), am);
           if (p.x < 58. && p.y < 24.) c = mix(vec3(1., .195, .06), vec3(1., .645, .068), hot);
-          bool top = p.x > 60. && p.y < 24.; vec4 a = cell(hot > .5 && top ? ${n}. : id.x); c = c * (1. - a.a) + a.rgb;
+          bool top = p.x > 60. && p.y < 24.; vec4 a = cell(top && h > .5 ? (aw > .5 ? ${n + 1}. : ${n}.) : id.x); c = c * (1. - a.a) + a.rgb;
           float yy = 67.; vec3 A = vec3(1., .10, .068), B = vec3(1., .585, .042), G = vec3(.102, 1., .254); vec3 off = vec3(0.);
           if (id.y > .5) { c = mix(c, A, num(n.x, vec2(36., yy), 30., 24.5, 1790., 120., 0.)); c = mix(c, B, num(n.y, vec2(100., yy), 30., 24.5, 1790., 120., 0.)); c = mix(c, G, num(n.z, vec2(192., yy - 2.), 34., 27.8, 1790., 120., 0.)); }
           else { c = mix(c, A, num(n.x, vec2(48., yy - 2.), 34., 27.8, 1790., 120., 0.)); c = mix(c, G, num(n.z, vec2(172., yy - 2.), 34., 27.8, 1790., 120., 0.)); }
@@ -830,7 +834,7 @@ const WORLD = {
           gl_FragColor = vec4(pow(c, vec3(1. / 1.0)) * 1.5, 1.); }` });
     const o = add(q, mt, n); ms.forEach((m, i) => o.setMatrixAt(i, at(m))); this.updateLamps();
   },
-  updateLamps() { const N = this.dlN, H = this.dlH, a = N.array, h = H.array; let c = false, d = false; for (const m of HALL.ms) { const i = m.i, k = i * 4, b = m.bonus ? 1 : 0; if (a[k] !== m.bb || a[k + 1] !== m.rb || a[k + 2] !== m.since || a[k + 3] !== m.g) { a[k] = m.bb; a[k + 1] = m.rb; a[k + 2] = m.since; a[k + 3] = m.g; c = true; } if (h[i] !== b) { h[i] = b; d = true; } } if (c) N.needsUpdate = true; if (d) H.needsUpdate = true; },
+  updateLamps() { const N = this.dlN, H = this.dlH, a = N.array, h = H.array; let c = false, d = false; for (const m of HALL.ms) { const i = m.i, k = i * 4, b = SEAT.away && m === SEAT.m ? 2 : m.bonus ? 1 : 0; if (a[k] !== m.bb || a[k + 1] !== m.rb || a[k + 2] !== m.since || a[k + 3] !== m.g) { a[k] = m.bb; a[k + 1] = m.rb; a[k + 2] = m.since; a[k + 3] = m.g; c = true; } if (h[i] !== b) { h[i] = b; d = true; } } if (c) N.needsUpdate = true; if (d) H.needsUpdate = true; },
 
   /* ---------- 看板・のぼり・ドア・空 ---------- */
   boards() {
@@ -1003,7 +1007,7 @@ const WORLD = {
     for (const m of this.pach) { if (m.pg) { const A = m.pg.cs.led.avg; if (!m.show3) { c.copy(A).multiplyScalar(.9); this.pLed.setColorAt(m.pi, c); this.pLed.instanceColor.needsUpdate = true; if (m.an) m.an.hot = true; } continue; } const a = m.an || (m.an = { t: rnd() * 6, f: 0 }); a.t -= dt; const run = m.occ && S.min < CLOSE; if (a.t <= 0) { let f; if (m.bonus) { f = pick([12, 13, 14, 15, 13, 14]); a.t = 1.1; } else if (!run) { f = m.i % 4; a.t = 3; } else { a.k = ((a.k || 0) + 1) % 7; const sp = a.k % 2; f = sp ? 7 : pick([0, 1, 2, 3]); a.t = sp ? .9 : 2.6; if (rnd() < .06) { f = pick([4, 5]); a.t = 3; } else if (rnd() < .035) { f = pick([6, 8, 9, 10, 11]); a.t = 4; } } if (f !== a.f) { a.f = f; this.lcdF.setX(m.pi, f); this.lcdF.needsUpdate = true; } }
       if (m.bonus || a.hot) { const h = !!m.bonus; if (h) c.setHSL((t * .7 + m.pi * .2) % 1, 1, .55); else c.set(0x2a50ff); this.pLed.setColorAt(m.pi, c); this.pLed.instanceColor.needsUpdate = true; a.hot = h; } }
     /* データランプの上の光 */
-    for (const m of HALL.ms) { const h = m.bonus ? 1 : 0; if (h || m.dh) { if (h) c.setHSL((t * 1.3 + m.i * .09) % 1, 1, Math.sin(t * 9 + m.i) > 0 ? .62 : .35); else c.set(0xff6a30); this.dLed.setColorAt(m.i, c); this.dLed.instanceColor.needsUpdate = true; m.dh = h; } }
+    for (const m of HALL.ms) { const h = SEAT.away && m === SEAT.m ? 2 : m.bonus ? 1 : 0; if (h || m.dh) { if (h === 2) c.set(0xffa020).multiplyScalar(.62 + .38 * Math.sin(t * 3.2)); else if (h) c.setHSL((t * 1.3 + m.i * .09) % 1, 1, Math.sin(t * 9 + m.i) > 0 ? .62 : .35); else c.set(0xff6a30); this.dLed.setColorAt(m.i, c); this.dLed.instanceColor.needsUpdate = true; m.dh = h; } }
   },
 
   /* 龍哮：動いている台の、止め絵の液晶や筐体をかくす */
@@ -1022,9 +1026,12 @@ const WORLD = {
     this.vcam = new THREE.PerspectiveCamera(); this.setQuality(true);
   },
   LV: [{ dpr: 2, aa: 4, ref: .55, bloom: 6 }, { dpr: 1.6, aa: 4, ref: .45, bloom: 5 }, { dpr: 1.25, aa: 2, ref: .34, bloom: 5 }, { dpr: 1, aa: 0, ref: 0, bloom: 4 }], lv: 1, fps: { t: 0, n: 0, cool: 4 },
+  /* 着席中の後ろ用：ぼかすので細かさを落として軽くする */
+  LOW: { dpr: .8, aa: 0, ref: 0, bloom: 4 }, low: false,
+  setLow(on) { if (this.low === on) return; this.low = on; this.resize(); },
   setQuality(first) { const q = S.set.quality; if (q !== 'auto') this.lv = { high: 0, mid: 1, low: 3 }[q] ?? 1; else if (first) this.lv = 1; this.q = this.LV[this.lv]; this.resize(); },
   resize() {
-    frozen = 0; const W = innerWidth, H = innerHeight; if (!W || !H || !this.q) return; const q = this.q, d = Math.min(devicePixelRatio || 1, q.dpr), R = this.R; R.setPixelRatio(d); R.setSize(W, H, false); const w = Math.max(2, Math.round(W * d)), h = Math.max(2, Math.round(H * d)); this.w = w; this.h = h;
+    frozen = 0; const W = innerWidth, H = innerHeight; if (!W || !H || !this.q) return; const q = this.low ? this.LOW : this.q, d = Math.min(devicePixelRatio || 1, q.dpr), R = this.R; R.setPixelRatio(d); R.setSize(W, H, false); const w = Math.max(2, Math.round(W * d)), h = Math.max(2, Math.round(H * d)); this.w = w; this.h = h;
     const D = (r) => r && r.dispose(), hf = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }; D(this.rt); D(this.rr); (this.bl || []).forEach(D); this.rt = new THREE.WebGLRenderTarget(w, h, { ...hf, samples: q.aa }); this.bl = []; let a = w >> 1, b = h >> 1; for (let i = 0; i < q.bloom && a > 4 && b > 4; i++) { this.bl.push(new THREE.WebGLRenderTarget(a, b, { ...hf, depthBuffer: false })); a >>= 1; b >>= 1; }
     uni.refOn.value = q.ref ? 1 : 0; this.rr = q.ref ? new THREE.WebGLRenderTarget(Math.round(w * q.ref), Math.round(h * q.ref), { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, samples: 0 }) : null; uni.refTex.value = this.rr ? this.rr.texture : null;
     this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); this.pOut.uniforms.px.value.set(1 / w, 1 / h);
@@ -1113,9 +1120,9 @@ const SND = {
   /* 曲は4つまで覚えておく */
   songs(n) { const u = this.su = [n, ...(this.su || []).filter(x => x !== n)]; while (u.length > 4) { const k = u.pop(); delete this.re.songs[k]; } },
   update(dt) {
-    const c = this.ctx; if (!c) return; const hall = MODE === 'hall', seat = MODE === 'seat', inside = PLAYER.z < 7.7, now = c.currentTime; const want = (hall ? (inside ? 1 : .30) : seat ? .42 : MODE === 'home' ? .16 : 0) * this.bgv * (S.min < CLOSE ? 1 : .12); this.amb.gain.setTargetAtTime(want, now, .35); this.muf.frequency.setTargetAtTime(hall && inside ? 11000 : seat ? 2600 : 700, now, .3);
+    const c = this.ctx; if (!c) return; const hall = MODE === 'hall', seat = MODE === 'seat', inside = PLAYER.z < 7.7, now = c.currentTime; const want = (hall ? (inside ? 1 : .30) : seat ? .34 : MODE === 'home' ? .16 : 0) * this.bgv * (S.min < CLOSE ? 1 : .12); this.amb.gain.setTargetAtTime(want, now, .35); this.muf.frequency.setTargetAtTime(hall && inside ? 11000 : seat ? 2600 : 700, now, .3);
     /* 目の前の台の音。座っている時は、まわりの台の音を少しこもらせて控えめに鳴らす */
-    const nw = (hall || seat) && inside && S.min < CLOSE ? this.bgv * (seat ? .6 : 1.8) : 0; if (nw !== this.nw) { this.nw = nw; this.nb.gain.setTargetAtTime(nw, now, hall ? .12 : .05); this.nf.frequency.setTargetAtTime(seat ? 5200 : 20000, now, .1); } if (c.state === 'running') { this.music((hall || seat) && inside); this.hum(); }
+    const nw = (hall || seat) && inside && S.min < CLOSE ? this.bgv * (seat ? .47 : 1.8) : 0; if (nw !== this.nw) { this.nw = nw; this.nb.gain.setTargetAtTime(nw, now, hall ? .12 : .05); this.nf.frequency.setTargetAtTime(seat ? 5200 : 20000, now, .1); } if (c.state === 'running') { this.music((hall || seat) && inside); this.hum(); }
   }
 };
 
@@ -1141,6 +1148,21 @@ const PLAYER = {
 function stick(p) { const e = $('stick'); if (!p) { e.classList.remove('on'); return; } e.classList.add('on'); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.firstElementChild.style.transform = `translate(${p.dx}px, ${p.dy}px)`; }
 /* キー操作をホールの画面へ戻す（台の画面に残ったままだと、WASDもEscも届かない） */
 function takeKeys() { PLAYER.keys = {}; const a = document.activeElement; if (a && a !== document.body) try { a.blur(); } catch (e) { /* 無視 */ } try { window.focus(); } catch (e) { /* 無視 */ } }
+/* ボタンは「指を離した時」に必ず反応させる。
+   iPhoneは、長めに押す・指が少しずれる・直前に別の所を押した・ほかの指が触れている時に click を出さないことがあるため */
+function tapFix(doc, sel) {
+  const hit = (n) => (n && n.closest ? n.closest(sel) : null);
+  doc.addEventListener('touchstart', (e) => {
+    const b = hit(e.target); if (!b) return; const o = e.target, t = e.changedTouches[0], id = t.identifier, x = t.clientX, y = t.clientY, lim = b.closest('.scr, .body, .sub-overlay, .modal-overlay') ? 16 : 34;
+    const end = (v) => {
+      const q = [...v.changedTouches].find(k => k.identifier === id); if (!q) return; o.removeEventListener('touchend', end); o.removeEventListener('touchcancel', end);
+      if (v.type === 'touchcancel' || !v.cancelable) return; v.preventDefault(); if (Math.hypot(q.clientX - x, q.clientY - y) > lim) return;
+      /* 押している間に中身が書きかわった時は、同じ場所の新しいボタンを押す */
+      const c = b.isConnected ? b : hit(doc.elementFromPoint(q.clientX, q.clientY)); if (c && !c.disabled) c.click();
+    };
+    o.addEventListener('touchend', end, { passive: false }); o.addEventListener('touchcancel', end);
+  }, { passive: true, capture: true });
+}
 function bindPlayer() {
   const v = $('pad'); let tap = null; const down = (e) => {
     if (MODE !== 'hall' || UI.open) return; e.preventDefault(); if (document.activeElement === $('machine')) takeKeys(); SND.unlock(); try { v.setPointerCapture(e.pointerId); } catch (x) { /* 古い端末 */ }
@@ -1152,7 +1174,7 @@ function bindPlayer() {
     if (J && J.id === e.pointerId) { let dx = e.clientX - J.x, dy = e.clientY - J.y; const l = Math.hypot(dx, dy), m = 52; if (l > m) { dx *= m / l; dy *= m / l; } const dz = l < 7 ? 0 : 1; PLAYER.jx = dx / m * dz; PLAYER.jy = dy / m * dz; stick({ x: J.x, y: J.y, dx, dy }); }
     else if (L && L.id === e.pointerId) { PLAYER.turn((e.clientX - L.x) * (e.pointerType === 'mouse' ? 1 : 1.25), (e.clientY - L.y) * (e.pointerType === 'mouse' ? 1 : 1.1)); L.x = e.clientX; L.y = e.clientY; }
   };
-  const up = (e) => { if (PLAYER.joy && PLAYER.joy.id === e.pointerId) { PLAYER.joy = null; PLAYER.jx = PLAYER.jy = 0; stick(null); } if (PLAYER.look && PLAYER.look.id === e.pointerId) PLAYER.look = null; if (tap && tap.id === e.pointerId && performance.now() - tap.t < 300) tapAt(e.clientX, e.clientY); tap = null; };
+  const up = (e) => { if (PLAYER.joy && PLAYER.joy.id === e.pointerId) { PLAYER.joy = null; PLAYER.jx = PLAYER.jy = 0; stick(null); } if (PLAYER.look && PLAYER.look.id === e.pointerId) PLAYER.look = null; if (tap && tap.id === e.pointerId && performance.now() - tap.t < 700) tapAt(e.clientX, e.clientY); tap = null; };
   v.addEventListener('pointerdown', down, { passive: false }); v.addEventListener('pointermove', move); v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
   addEventListener('blur', () => { PLAYER.keys = {}; PLAYER.joy = PLAYER.look = null; PLAYER.jx = PLAYER.jy = 0; stick(null); });
   addEventListener('keydown', (e) => { if (e.target && /INPUT|SELECT/.test(e.target.tagName)) return; if (e.code === 'Escape') { if (UI.open) UI.close(); else if (MODE === 'hall') UI.menu(); return; } if (MODE === 'job') { JOB.key(e); return; } if (MODE !== 'hall' || UI.open) return; if (/^(Key[WASD]|Arrow|Shift)/.test(e.code)) { PLAYER.keys[e.code] = true; e.preventDefault(); } if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); FOCUS.act(); } });
@@ -1192,7 +1214,7 @@ const FOCUS = {
  * 09. 着席（台のページを開いて、お金・時間・データをつなぐ）
  * ============================================================ */
 const SEAT = {
-  m: null, want: null, br: null, t0: null, busy: false, blur: 0, away: false,
+  m: null, want: null, br: null, t0: null, busy: false, blur: 0, away: false, rt: 0, gap: .08, dr: false, da: .017, dn: .017,
   /* 台の前のボタン：[文字, 押せるか] */
   word(m) { return m.occ ? ['遊技中', false] : !this.away ? ['座る', true] : m === this.m ? ['再開する', true] : [`${this.m.id}番台を離席中`, false]; },
   go(m) { if (!this.away) this.sit(m); else if (m === this.m) this.back(); else UI.toast(`${this.m.id}番台を離席中です。ほかの台では遊べません`); },
@@ -1235,7 +1257,9 @@ let DEBUG = false;   // デバッグ機能（メニューで D→E→B→U→G�
 /* 台のページから呼ばれる窓口 */
 window.PLHall = {
   cached: async (u) => { if (!ASSETS.cache) return null; const r = await ASSETS.cache.match(u.split('?')[0]); return r || null; },
-  debug: () => DEBUG,
+  debug: () => DEBUG, tapFix,
+  /* カメラの穴をよけるための左右の余白（台の画面の中での長さ） */
+  inset: () => { const c = getComputedStyle(document.documentElement), v = (k) => parseFloat(c.getPropertyValue(k)) || 0, f = $('machine'), k = f.getBoundingClientRect().width / (f.offsetWidth || 1) || 1; return Math.max(v('--sal'), v('--sar')) / k; },
   seatInfo: () => ({ id: SEAT.m.id, type: SEAT.m.type, rate: TYPES[SEAT.m.type].rate || 0 }),
   /* 台のセーブを組み立てて渡す */
   machineLoad(k) {
@@ -1394,7 +1418,7 @@ const UI = {
     $('sQ').querySelectorAll('button').forEach(b => { b.onclick = () => { s.quality = b.dataset.q; WORLD.setQuality(); if (SEAT.br && SEAT.br.quality) SEAT.br.quality(s.quality); $('sQ').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); store(); }; });
     if ($('sR')) $('sR').onclick = () => { const b = $('sR'); if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'もう一度押すと、全部消えます'; return; } saveLock = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ } location.reload(); };
   },
-  news() { this.modal('更新履歴', '<h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
+  news() { this.modal('更新履歴', '<h4>v1.6.0</h4><ul class="how"><li>一時離席中の台は、データカウンターに「一時離席中」と表示</li><li>スマホで、メニューなどのボタンが反応しない時があるのを修正</li><li>ジャグラーを打っている時も、後ろのお客さんや台が動くように</li><li>横画面のジャグラーを中央に寄せて、カメラの穴と重ならないように</li><li>縦画面の上がぼやけるのを対策</li><li>メニューボタンをピンクに統一、まわりの音を少し小さく</li></ul><h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
 };
 
 /* ============================================================
@@ -1410,7 +1434,7 @@ const UPDATE = {
  * ============================================================ */
 /* 幅のせまい横画面では、台の画面を広めに作って縮める（右端の切れやボタンの重なりを防ぐ） */
 const fitMachine = () => { const e = $('machine'), m = SEAT.m, k = m && innerWidth > innerHeight && innerWidth < 890 ? innerWidth / 890 : 1; if (k === 1) { e.style.width = e.style.height = e.style.transform = ''; return; } const top = parseFloat(getComputedStyle(e).top) || 0; e.style.width = "890px"; e.style.height = (innerHeight - top) / k + 'px'; e.style.transformOrigin = '0 0'; e.style.transform = `scale(${k})`; };
-const fixView = () => { fitMachine(); const h = innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); window.scrollTo(0, 0); if (WORLD.R) WORLD.resize(); if (JOB.im.l) JOB.layout(); if (UI.open) UI.fade(); };
+const fixView = () => { fitMachine(); const h = innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); window.scrollTo(0, 0); if (WORLD.R) { WORLD.resize(); SEAT.rt = 1; } if (JOB.im.l) JOB.layout(); if (UI.open) UI.fade(); };
 let fvT = []; const refit = () => { fvT.forEach(clearTimeout); fixView(); fvT = [120, 350, 800].map(t => setTimeout(fixView, t)); };
 async function boot() {
   const had = loadSave(); fixView(); const msg = (t) => { $('ldM').textContent = t; }, bar = (p) => { $('ldB').style.width = (p * 100).toFixed(1) + '%'; };
@@ -1425,8 +1449,7 @@ async function boot() {
   bindPlayer(); bindJob(); const clk = (i, f) => { $(i).addEventListener('click', () => { SND.unlock(); SND.beep('ui'); f(); }); };
   clk('btnStart', () => { $('title').classList.add('off'); UI.home(); }); clk('bHall', () => UI.enter()); clk('bJob', () => JOB.start()); clk('bSleep', () => UI.sleep()); clk('bMenu', () => UI.menu()); clk('hMenu', () => UI.menu()); clk('tHow', () => UI.how()); clk('tSet', () => UI.settings()); clk('tNews', () => UI.news()); clk('mX', () => UI.close()); clk('pA', () => FOCUS.act()); clk('pB', () => { if (FOCUS.cur && FOCUS.cur.m) UI.machine(FOCUS.cur.m); }); clk('btnLeave', () => SEAT.ask()); clk('btnSData', () => { if (SEAT.m) { SEAT.sync(); UI.machine(SEAT.m); } }); clk('btnUpd', () => UPDATE.go()); $('tip').addEventListener('click', () => $('tip').classList.remove('on')); $('ldR').onclick = () => location.reload();
   clk('btnAuto', () => { const b = SEAT.br; if (!b || !b.auto) return; const n = b.autoOn, nx = n === 0 ? 1 : n === 1 ? 2 : n === 2 ? 3 : n === 3 ? 5 : 0; b.auto(nx); SEAT.label(); }); /* 小窓の外側をタップで閉じる。開く前から置いていた指を離しただけの時は閉じない */ let bd = false; $('modal').addEventListener('pointerdown', (e) => { bd = e.target === $('modal'); }); $('modal').addEventListener('click', (e) => { if (bd && e.target === $('modal')) UI.close(); bd = false; });
-  /* 席の上のバー：iPhoneの横画面では画面の端のタップが click にならないことがあるので、指を離した時に押す */
-  for (const id of ['btnAuto', 'btnSData', 'btnLeave']) { const b = $(id); let t0 = null; b.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; t0 = { x: t.clientX, y: t.clientY }; }, { passive: true }); b.addEventListener('touchcancel', () => { t0 = null; }); b.addEventListener('touchend', (e) => { const t = e.changedTouches[0], ok = t0 && Math.hypot(t.clientX - t0.x, t.clientY - t0.y) < 30; t0 = null; if (!e.cancelable) return; e.preventDefault(); if (ok) b.click(); }, { passive: false }); }
+  tapFix(document, 'button, tr[data-id]');
   document.addEventListener('pointerdown', () => SND.unlock(), { passive: true }); document.addEventListener('touchend', () => SND.unlock(), { passive: true });
   const back = () => { if (document.hidden) { store(); if (SND.ctx) SND.ctx.suspend().catch(() => {}); } else { last = performance.now(); if (SND.ctx) SND.ctx.resume().catch(() => {}); if (SEAT.br && !SEAT.away) SEAT.br.resume(); refit(); UPDATE.check(); } }; document.addEventListener('visibilitychange', back); addEventListener('pagehide', store);
   $('tVer').textContent = 'v' + APP_VERSION; $('btnStart').firstElementChild.textContent = had && (S.day > 1 || S.min > OPEN || S.worktotal) ? 'つづきから' : 'はじめる'; $('tSub').textContent = had && S.day > 1 ? `${S.day}日目 ／ 所持金 ${fmt(S.cash)}円` : ''; MODE = 'title'; document.body.dataset.mode = 'title'; WORLD.drawBoard(); if (S.rolled !== S.day) { const k = S.min; HALL.roll(S.day); S.rolled = S.day; for (let t = OPEN; t < k; t++) HALL.step(1, t, S.day, true); HALL.step(.5, Math.max(k, OPEN + 1), S.day); } WORLD.people.dirty = true; $('loading').classList.add('off'); setTimeout(() => $('loading').remove(), 800); UPDATE.check(); last = performance.now(); requestAnimationFrame(loop);
@@ -1435,14 +1458,16 @@ function loop(t) {
   requestAnimationFrame(loop); let dt = (t - last) / 1000; last = t; if (!(dt > 0)) return; dt = Math.min(dt, .1); UI.tick(dt); uni.time.value += dt; uni.day.value = MODE === 'title' ? 0 : WORLD.dayLight(); SND.update(dt); if (MODE === 'job') { JOB.update(dt); return; }
   if (MODE === 'hall' && S.min >= CLOSE && !UI.cl) UI.closing(); if (MODE === 'seat' && S.min >= CLOSE && SEAT.br && !UI.cl) UI.closing();
   if (MODE === 'hall') { if (!UI.open) { PLAYER.update(dt); FOCUS.update(dt); } if ((HALL.hu = (HALL.hu || 0) - dt) < 0) { HALL.hu = .3; UI.hud(); } }
-  /* 座っている間は、後ろの店内は止め絵にして台に力を回す */
-  if (MODE === 'seat') { SEAT.label(); SEAT.camUpdate(dt); if (SEAT.blur > 0 && !SEAT.busy) { if (frozen > 2) { try { CROWD.update(dt); } catch (e) { console.warn(e); } return; } frozen++; } else frozen = 0; } else frozen = 0;
+  try { CROWD.update(dt); } catch (e) { console.warn(e); }
+  /* 座っている間、後ろの店内は台に力を回すため控えめに。ジャグラー：1秒に12コマまで（重い端末ではさらに減らす）。龍哮：後ろが見えないので止め絵 */
+  let sit = false; if (MODE === 'seat') { SEAT.label(); SEAT.camUpdate(dt); sit = SEAT.blur > 0 && !SEAT.busy && !!SEAT.br; }
+  if (sit && SEAT.br.kind === 'slot') { SEAT.rt += dt; /* 後ろを描いた直後のコマが、描かないコマよりどれだけ遅れたか */ if (SEAT.dr) SEAT.da = lerp(SEAT.da, dt, .2); else SEAT.dn = lerp(SEAT.dn, dt, .1); SEAT.dr = false; if (WORLD.low && SEAT.rt < SEAT.gap) return; SEAT.dr = true; WORLD.setLow(true); dt = Math.min(SEAT.rt, .25); SEAT.rt = 0; } else { WORLD.setLow(false); if (sit) { if (frozen > 2) return; frozen++; } else frozen = 0; } const t0 = performance.now();
   const C = WORLD.cam, port = innerWidth < innerHeight; let fv = port ? 74 : 60;
   if (MODE === 'title') { const a = uni.time.value * .10; fv = port ? 66 : 52; C.position.set(-1.9 + Math.sin(a) * .22, 1.42 + Math.sin(a * .7) * .05, 4.6 - (Math.sin(a * .5) * .5 + .5) * 2.2); C.rotation.set(-.03, Math.sin(a * .8) * .10, 0, 'YXZ'); }
   else if (MODE === 'home') { const a = uni.time.value * .07; fv = port ? 78 : 56; C.position.set((port ? .5 : 2.6) + Math.sin(a) * .5, 1.6, port ? 17.6 : 16.6); C.rotation.set(port ? .02 : .10, Math.sin(a) * .03 + (port ? 0 : .16), 0, 'YXZ'); }
   if (Math.abs(C.fov - fv) > .1) { C.fov = lerp(C.fov, fv, MODE === 'hall' ? .15 : 1); C.updateProjectionMatrix(); }
   if (WORLD.people.dirty) WORLD.seatPeople(); const D = WORLD.L.door, near = MODE === 'hall' && Math.abs(PLAYER.z - D.z) < 2.3 && PLAYER.x > D.x0 - 1 && PLAYER.x < D.x1 + 1, dk = WORLD.doorK; WORLD.doorK = clamp(dk + (near ? dt * 2.2 : -dt * 1.6), 0, 1); if (dk === 0 && WORLD.doorK > 0) SND.beep('door'); if (dk !== WORLD.doorK) WORLD.dr.forEach(p => { p.position.x = p.userData.x + p.userData.s * smooth(WORLD.doorK) * (WORLD.doorW - .1); });
-  try { CROWD.update(dt); } catch (e) { console.warn(e); } WORLD.anim(dt, uni.time.value); WORLD.walkers(dt, MODE === 'hall' ? PLAYER.x : 99, PLAYER.z); WORLD.updateLamps(); WORLD.render(MODE === 'seat' && !SEAT.busy ? 1 : 0); if (MODE !== 'title') WORLD.watch(dt); else WORLD.fps.cool = 2;
+  WORLD.anim(dt, uni.time.value); WORLD.walkers(dt, MODE === 'hall' ? PLAYER.x : 99, PLAYER.z); WORLD.updateLamps(); WORLD.render(MODE === 'seat' && !SEAT.busy ? WORLD.low ? .5 : 1 : 0); if (WORLD.low) { SEAT.gap = lerp(SEAT.gap, clamp(Math.max((performance.now() - t0) * .009, (SEAT.da - SEAT.dn) * 8), .08, .6), .15); WORLD.fps.cool = 2; } else if (MODE !== 'title') WORLD.watch(dt); else WORLD.fps.cool = 2;
 }
 window.__PL = { get S() { return S; }, CROWD, Jug, RYU, HALL, WORLD, PLAYER, UI, SEAT, JOB, FOCUS, SND, uni, get mode() { return MODE; }, set mode(v) { MODE = v; document.body.dataset.mode = v; }, dayInfo };
 boot();

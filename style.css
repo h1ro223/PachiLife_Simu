@@ -18,7 +18,7 @@ a { color: #ffc79a; }
 [data-mode="hall"] #hud { display: flex; }
 #hud .day { background: var(--bg); border: 1px solid var(--ln); border-radius: 12px; padding: 5px 12px 6px; line-height: 1.15; flex: none; } #hud .day small { display: block; font-size: 10.5px; color: var(--sub); white-space: nowrap; } #hud .day b { font: 700 25px/1 Oswald, sans-serif; letter-spacing: .5px; }
 #hud .chips { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; } .chip { background: var(--bg); border: 1px solid var(--ln); border-radius: 10px; padding: 3px 10px 4px; font-size: 11px; line-height: 1.2; white-space: nowrap; } .chip small { display: block; font-size: 10px; color: var(--sub); } .chip b { font: 700 17px/1.1 Oswald, sans-serif; margin-right: 2px; } .chip.cash b { color: #ffd37a; } .chip.prize b { color: #9be8a8; } .chip.away { border-color: #ffb45a; } .chip.away b { color: #ffb45a; }
-#hMenu, #bMenu { pointer-events: auto; width: 46px; height: 46px; border-radius: 12px; background: var(--bg); border: 1px solid var(--ln); font-size: 25px; line-height: 1; flex: none; }
+#hMenu, #bMenu { pointer-events: auto; width: 46px; height: 46px; border-radius: 12px; background: linear-gradient(#c93a8e, #7a1a54); border: 1px solid #222; color: #fff; box-shadow: 0 3px 0 #2a2b30, 0 4px 4px #0005; font-size: 25px; line-height: 1; flex: none; }
 #prompt { position: absolute; left: 50%; bottom: calc(26px + var(--sab)); transform: translate(-50%, 24px); opacity: 0; pointer-events: none; transition: .18s; background: var(--bg); border: 1px solid var(--ln); border-radius: 18px; padding: 12px 14px 14px; min-width: 260px; max-width: calc(100% - 24px); text-align: center; display: none; }
 [data-mode="hall"] #prompt { display: block; } #prompt.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .pt { font-weight: 700; font-size: 15px; } .pt b { font: 700 19px/1 Oswald, sans-serif; background: var(--br); border-radius: 6px; padding: 1px 8px; margin-right: 8px; } .pd { font-size: 12px; color: var(--sub); margin: 5px 0 9px; white-space: nowrap; } .pd:empty { margin: 4px; } .pd i { font: 700 16px Oswald, sans-serif; color: #fff; margin-right: 5px; } i.r, b.r { color: #ff7a66 !important; } i.y, b.y { color: #ffd04a !important; } i.g, b.g { color: #74f09a !important; }
@@ -91,3 +91,5 @@ a { color: #ffc79a; }
 /* タイトル文字のうしろを少し暗くして、吊り看板と重なっても読めるように */
 .tl { position: relative; isolation: isolate; }
 .tl::before { content: ''; position: absolute; z-index: -1; inset: -45% -22% -40%; background: radial-gradient(closest-side, rgba(12, 5, 3, .86), rgba(12, 5, 3, .62) 55%, transparent); pointer-events: none; }
+/* iPhoneのホーム画面から開いた時、縦画面では時計の下28pxほどまでiPhoneが画面をぼかすので、上の表示をその下へずらす（ブラウザで開いた時は0） */
+@media (orientation: portrait) { :root { --sat: calc(env(safe-area-inset-top, 0px) + min(28px, env(safe-area-inset-top, 0px))); } }

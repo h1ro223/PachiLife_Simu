@@ -62,7 +62,7 @@
   function fit() {
     const a = document.getElementById('app'), W = innerWidth, V = innerHeight; if (!W || !V) return;
     const wide = W > V * 1.15 && V < 720; a.classList.toggle('wide', wide);
-    if (wide) { a.style.maxWidth = ''; for (let c = 58; c >= 30; c -= 2) { a.style.setProperty('--c1', c + '%'); layoutReels(); if (document.getElementById('reelSection').offsetHeight <= V - 12) break; } }
+    if (wide) { const n = H.inset(); a.style.maxWidth = n ? Math.min(920, W - n * 2) + 'px' : ''; for (let c = 58; c >= 30; c -= 2) { a.style.setProperty('--c1', c + '%'); layoutReels(); if (document.getElementById('reelSection').offsetHeight <= V - 12) break; } }
     else { let w = Math.min(440, W); for (;;) { a.style.maxWidth = w + 'px'; layoutReels(); if (a.scrollHeight <= V || w <= 280) break; w -= 8; } }
     window.scrollTo(0, 0);
   }
@@ -72,6 +72,7 @@
   openModal = function () { H.menu(); };
 /* ボタンは指を離した時に反応させる（置いた時に開くと、離した時のタップで閉じてしまう） */
   for (const [id, f] of [['btnMenu', () => H.menu()], ['btnVolPop', () => H.menu(true)], ['btnPayback', () => H.stepAway()]]) { const v = document.getElementById(id); if (v) for (const t of ['pointerdown', 'click']) v.addEventListener(t, e => { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'click') { audio.ensure(); f(); } }, true); }
+  H.tapFix(document, '#btnMenu, #btnVolPop, #btnPayback, #bonusGraph, .sub-overlay button');
   document.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat) { const o = [...document.querySelectorAll('.sub-overlay')].reverse().find(q => !q.hidden); if (o) o.click(); else H.menu(); } });
 
   const ready = () => {

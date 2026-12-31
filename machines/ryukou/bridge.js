@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const H = window.HALL, info = H.seatInfo(), { App, Save } = window.RY, $ = (id) => document.getElementById(id);
+  H.tapFix(document, 'button');
   const R = info.rate === 1 ? { yen: 1, cost: 200, balls: 200 } : { yen: 4, cost: 500, balls: 125 };
   App.yen = R.yen;
   /* 店用の釘：渋い=約12回・普通=約15回・甘い=約18回（1,000円あたり） */
