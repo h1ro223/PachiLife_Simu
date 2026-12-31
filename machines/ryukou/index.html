@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>e 龍哮 ～蒼キ雷ノ刻～</title>
+<meta name="claude:search" content="スマホとPCで遊べる3Dパチンコシミュレーター。釘と玉を実寸の物理演算で動かし、蒼龍と紅蓮龍・黒天龍が戦うリーチ演出、右打ちのRUSH、天龍覚醒まで楽しめる。スペック選択、釘調整、データカウンター、演出鑑賞つき。暗い藍色と金の筐体が画面いっぱいに映る。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#03040a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="龍哮">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="実寸の物理演算で玉が動く、完全オリジナルの3Dパチンコ「e 龍哮」">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body data-scene="boot" data-st="normal" data-lay="port">
+<canvas id="view" aria-label="パチンコ台"></canvas>
+
+<!-- データカウンター -->
+<header id="top">
+  <div class="cnt big"><small id="dSpinL">スタート</small><b id="dSpin">0</b></div>
+  <div class="cnt"><small>大当り</small><b id="dHit">0</b></div>
+  <div class="cnt"><small>総回転</small><b id="dTotal">0</b></div>
+  <div class="cnt mode"><small>状態</small><b id="dMode">通常</b></div>
+  <button id="btnData" aria-label="データ">データ</button>
+  <button id="btnMenu" aria-label="メニュー">メニュー</button>
+</header>
+
+<!-- 操作まわり -->
+<footer id="bottom">
+  <div id="money">
+    <div class="ball"><small>持玉</small><b id="dBalls">0</b><i id="payPop"></i></div>
+    <div><small>投資</small><b id="dInv">0円</b></div>
+    <div><small>収支</small><b id="dBal">0円</b></div>
+  </div>
+  <div id="ctrl">
+    <button id="btnLend"><b>貸玉</b><small>1,000円</small></button>
+    <button id="btnAuto"><b>オート</b><small>発射</small></button>
+    <button id="btnLeft"><b>左打ち</b></button>
+    <button id="btnRight"><b>右打ち</b></button>
+    <button id="btnSpeed"><b>×1</b><small>速さ</small></button>
+  </div>
+  <div id="pow"><i id="powBar"></i><span id="dPow">左打ち</span></div>
+</footer>
+
+<i class="pane" id="paneP"></i><i class="pane" id="paneH"></i>
+<div id="navi" aria-live="polite"></div>
+<button id="pushHint">PUSH</button>
+<button id="demoStop">演出を終わる</button>
+<div id="toast" role="status"></div>
+
+<!-- タイトル -->
+<main id="title">
+  <div class="sheet">
+    <h1><small>e</small>龍哮<span>～蒼キ雷ノ刻～</span></h1>
+    <div id="specs" class="seg" role="group" aria-label="スペック">
+      <button data-id="m319"><b>1/319</b><small>本格ミドル</small></button>
+      <button data-id="m199"><b>1/199</b><small>ライトミドル</small></button>
+      <button data-id="m99"><b>1/99</b><small>甘デジ</small></button>
+      <button data-id="custom"><b>自由</b><small>カスタム</small></button>
+    </div>
+    <dl id="specBody"></dl>
+    <div class="row"><span>釘</span><div id="nails" class="seg slim" role="group" aria-label="釘調整"><button data-id="sweet">甘い</button><button data-id="normal">普通</button><button data-id="tight">渋い</button></div><button id="btnCustom" class="sub">確率を編集</button></div>
+    <button id="btnStart">遊技スタート</button>
+    <p id="contNote"></p>
+    <nav><button id="btnGuide">遊び方</button><button id="btnGal">演出鑑賞</button><button id="btnSet">設定</button><button id="btnLog">更新履歴</button></nav>
+    <p class="credit">made by hiro/ヒロ　<a href="https://github.com/h1ro223" target="_blank" rel="noopener">github.com/h1ro223</a><br><span>お金は一切かかりません</span></p>
+  </div>
+</main>
+
+<!-- 小窓 -->
+<section class="modal" id="m-menu"><div class="win small"><h2>メニュー</h2><button class="x" aria-label="閉じる">×</button><div class="body list"><button id="mGuide">遊び方</button><button id="mData">台データ・信頼度</button><button id="mSet">設定</button><button id="mGal">演出鑑賞</button><button id="mTitle">タイトルへ戻る</button></div></div></section>
+
+<section class="modal" id="m-guide"><div class="win"><h2>遊び方</h2><button class="x" aria-label="閉じる">×</button><div class="body text">
+  <h3>1. 玉を打つ</h3>
+  <p>「オート」を押すと、ちょうどいい強さで自動で打ち続けます。右下のハンドルを指で時計回りに回すと、触っている間だけ打てて、回すほど強く飛びます。</p>
+  <h3>2. 真ん中の「START」に入れる</h3>
+  <p>玉が液晶の下のSTART（ヘソ）に入ると、液晶の図柄が回って抽選します。保留は4つまでたまります。左の飛び込み口（ワープ）に入った玉は、液晶下のステージからSTARTを狙えます。</p>
+  <h3>3. 同じ数字が3つそろえば大当り</h3>
+  <p>大当り中は「右打ち」。オートなら自動で右に切り替わります。右下のATTACKERに玉を入れると、1個につき15個もらえます。奇数でそろえばRUSH確定。偶数でも、最後のラウンドで昇格することがあります。</p>
+  <h3>4. 龍哮RUSH と 天龍覚醒</h3>
+  <p>RUSH中は右打ちのまま。決まった回数のうちに当たれば、また出玉をもらって続きます。RUSH中に「7」がそろうと、もっと続きやすい「天龍覚醒」に入ります。</p>
+  <h3>5. PUSHボタン</h3>
+  <p>光ったら押しどき。台のボタンのほか、液晶をタップしても押せます。「連打！」のときは何度も押してください。結果は図柄が回り始める前に決まっているので、押さなくても損はしません。</p>
+  <h3>熱さの見分け方</h3>
+  <p>色は 青 ＜ 緑 ＜ 紫 ＜ 赤 ＜ 金 ＜ 虹 の順に期待できます。くわしい信頼度は「台データ」に、実際の抽選から計算した数字をのせています。</p>
+  <h3>PCのキー操作</h3>
+  <p>A：オート　F：押している間だけ発射　←→：強さ　スペース：PUSH　L：貸玉　Esc：メニュー</p>
+</div></div></section>
+
+<section class="modal" id="m-data"><div class="win"><h2>台データ</h2><button class="x" aria-label="閉じる">×</button><div class="body text">
+  <h3>スランプグラフ（差玉）</h3><canvas id="graph"></canvas><dl id="dataSum"></dl>
+  <h3>大当り履歴</h3><ul id="hist"></ul>
+  <h3>演出の信頼度</h3><p class="note">いまのスペックの抽選と振り分けから計算した値です。</p><div id="relBody"></div>
+</div></div></section>
+
+<section class="modal" id="m-set"><div class="win"><h2>設定</h2><button class="x" aria-label="閉じる">×</button><div class="body form">
+  <label><span>BGMの音量</span><input type="range" id="sBgm" min="0" max="100"></label>
+  <label><span>効果音の音量</span><input type="range" id="sSe" min="0" max="100"></label>
+  <label class="tg"><span>リーチ中に液晶を拡大<small>熱い場面で液晶に近づきます</small></span><input type="checkbox" id="s-zoom"></label>
+  <label class="tg"><span>先雷カスタム<small>入賞した瞬間に光と音で知らせます</small></span><input type="checkbox" id="s-senbare"></label>
+  <label class="tg"><span>振動<small>対応しているスマホだけ</small></span><input type="checkbox" id="s-reba"></label>
+  <label class="tg"><span>強いフラッシュ<small>まぶしい時はオフにしてください</small></span><input type="checkbox" id="s-flash"></label>
+  <label class="tg"><span>玉がなくなったら自動で貸玉</span><input type="checkbox" id="s-autoLend"></label>
+  <div class="ln"><span>画質</span><div id="sQ" class="seg slim"><button data-id="auto">自動</button><button data-id="high">高</button><button data-id="mid">中</button><button data-id="low">軽い</button></div></div>
+  <button id="btnReset" class="danger">収支とデータをリセット</button>
+</div></div></section>
+
+<section class="modal" id="m-custom"><div class="win"><h2>カスタムスペック</h2><button class="x" aria-label="閉じる">×</button><div class="body form">
+  <label><span>大当り確率 <output id="oPN"></output></span><input type="range" id="cPN" min="2" max="400"></label>
+  <label><span>RUSH突入率 <output id="oRR"></output></span><input type="range" id="cRR" min="0" max="100" step="5"></label>
+  <label><span>初当りのラウンド <output id="oF"></output></span><input type="range" id="cF" min="2" max="10"></label>
+  <label><span>RUSH中の確率 <output id="oRP"></output></span><input type="range" id="cRP" min="2" max="150"></label>
+  <label><span>RUSHの回数 <output id="oRN"></output></span><input type="range" id="cRN" min="5" max="200" step="5"></label>
+  <label><span>天龍覚醒への昇格率 <output id="oLT"></output></span><input type="range" id="cLT" min="0" max="100" step="5"></label>
+  <p id="cSum" class="note"></p>
+</div></div></section>
+
+<section class="modal" id="m-gallery"><div class="win"><h2>演出鑑賞</h2><button class="x" aria-label="閉じる">×</button><div class="body" id="galList">
+  <h3>予告</h3><button data-id="koi">登龍門（鯉の群れ）</button><button data-id="zone">雷鳴ノ刻</button><button data-id="sen">先雷</button>
+  <h3>リーチ</h3><button data-id="nreach">ノーマルリーチ</button><button data-id="sp1l">雷雲突破</button><button data-id="sp1w">雷雲突破・成功</button><button data-id="sp2l">紅蓮龍 襲来</button><button data-id="sp2w">紅蓮龍 襲来・成功</button><button data-id="sp3l">黒天 決戦</button><button data-id="sp3w">黒天 決戦・成功</button>
+  <h3>特別</h3><button data-id="full">龍神降臨（全回転）</button><button data-id="freeze">ロングフリーズ</button><button data-id="judge">龍ノ審判</button>
+  <h3>RUSH</h3><button data-id="rush">龍哮RUSH 突入</button><button data-id="rbl">RUSHバトル</button><button data-id="rbw">RUSHバトル・成功</button><button data-id="lt">天龍覚醒 突入</button>
+</div></div></section>
+
+<section class="modal" id="m-log"><div class="win"><h2>更新履歴</h2><button class="x" aria-label="閉じる">×</button><div class="body text">
+  <h3>ver 1.0.0</h3><p>はじめての公開版。実寸の釘と玉、3種類のスペックとカスタム、3つのSPリーチ、龍哮RUSH、天龍覚醒、演出鑑賞、台データを搭載。</p>
+  <h3>この作品について</h3><p>実在の機種とは関係のない、完全オリジナルの台です。お金やポイントのやり取りはありません。実際のパチンコは18歳になってから、ほどほどに。</p>
+  <h3>使用しているもの</h3><p>3D描画：Three.js（MIT License）<br>書体：Reggae One・佑字 朴（SIL Open Font License 1.1）<br>音楽・効果音・絵はすべてプログラムで生成しています。</p>
+</div></div></section>
+
+<div id="loading"><div class="ld"><p class="lg">龍哮</p><div class="bar"><i id="loadBar"></i></div><p id="loadMsg">読み込んでいます</p></div></div>
+<script src="../pre.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script src="./script.js"></script>
+<script src="./bridge.js"></script>
+</body>
+</html>

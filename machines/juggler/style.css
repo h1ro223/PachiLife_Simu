@@ -1,0 +1,1133 @@
+/* ==========================================================
+   ジャグラーEX -6号機シミュレーター- style.css
+   made by hiro/ヒロ  https://github.com/h1ro223
+   ========================================================== */
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --frame-silver: linear-gradient(180deg, #e8e8ee 0%, #9a9aa4 18%, #d8d8de 40%, #6e6e78 75%, #b8b8c0 100%);
+  --panel-red: linear-gradient(160deg, #a80f1e 0%, #d41b2c 30%, #8c0a18 70%, #b3121f 100%);
+  --panel-red-deep: #6d0812;
+  --panel-border: #3a0509; /* フレームの縁 */
+  --reel-panel: var(--panel-red);    /* リール側フレーム (既定はバナーと同じ) */
+  --reel-border: var(--panel-border);
+  --seg-pink: #ff5578; /* 気持ち赤み寄りに調整 (旧: #ff5f9e) */
+  --seg-green: #35ff6e;
+  --seg-red: #ff3b3b;
+  --seg-yellow: #ffd23b;
+  --seg-off: rgba(255, 85, 120, .13); /* 7セグの消灯している桁(薄い8)の色。濃くしたい時は最後の .13 を大きく */
+  --gold: #f5c542;
+}
+
+/* ===== 機種別カラー (html[data-machine]) =====
+   ゴーゴージャグラー3: フレームをピンクに */
+html[data-machine="gogo"] {
+  --panel-red: linear-gradient(160deg, #c41e66 0%, #ee3f8c 30%, #a8165a 70%, #d62a77 100%);
+  --panel-red-deep: #6a0a36;
+  --panel-border: #3e0520;
+  --reel-panel: linear-gradient(160deg, #a71a57 0%, #ca3677 30%, #8f134d 70%, #b62465 100%);
+}
+/* ファンキージャグラー2: フレームを黒寄りに (実機は真っ黒。背景#101014と同化しないよう縁は少し明るく) */
+html[data-machine="funky2"] {
+  --panel-red: linear-gradient(160deg, #1d1d22 0%, #303037 30%, #16161a 70%, #27272d 100%);
+  --panel-red-deep: #101013;
+  --panel-border: #48484f; /* 縁は明るめのグレーで背景との境目を出す */
+  --bb-blink: .1s;         /* 777揃いの点滅1周期 (.1s = 0.05秒おきに点滅) */
+}
+
+/* ゴッドジャグラーEX: フレームを黄色に */
+html[data-machine="god"] {
+  --panel-red: linear-gradient(160deg, #c99a00 0%, #f3cc1d 30%, #a97f00 70%, #ddb40f 100%);
+  --panel-red-deep: #5e4600;
+  --panel-border: #3a2a00;
+  --reel-panel: linear-gradient(160deg, #b98d00 0%, #e2bc14 30%, #9a7300 70%, #cca50c 100%);
+}
+
+/* デジタル7セグ風フォント (DSEG7 Modern Bold / ローカル同梱) */
+@font-face {
+  font-family: "DSEG7Modern";
+  src: url("./font/DSEG7Modern-Bold.ttf") format("truetype");
+  font-weight: bold;
+  font-style: normal;
+  font-display: block;
+}
+
+/* BB/RB当選中のカウンター点滅 (表示0.5秒→非表示0.5秒ループ) */
+@keyframes dpBlink {
+  0%, 50%     { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+.dp-num.bonus-blink { animation: dpBlink 1s linear infinite; }
+
+html, body {
+  background: #101014;
+  background-image: repeating-linear-gradient(45deg, #14141a 0 24px, #101014 24px 48px);
+  color: #eee;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", Meiryo, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none; /* 引っ張り更新・バウンス抑止 */
+}
+
+#app { max-width: 440px; margin: 0 auto; padding: 6px 6px 12px; }
+
+/* ================= データカウンター ================= */
+#dataPanel {
+  background: #050507;
+  border: 2px solid #2a2a32;
+  border-radius: 10px;
+  padding: 6px 8px 8px;
+  margin-bottom: 6px;
+  box-shadow: inset 0 0 18px #000, 0 2px 6px rgba(0,0,0,.6);
+}
+.dp-top { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.dp-unit {
+  background: linear-gradient(180deg,#555,#222);
+  border: 1px solid #777; border-radius: 12px;
+  font-size: 11px; font-weight: bold; padding: 2px 10px; color: #fff;
+}
+.dp-name { font-size: 11px; color: #ccc; font-weight: bold; letter-spacing: .5px; }
+.dp-auto {
+  margin-left: auto; font-size: 10px; font-weight: bold; letter-spacing: 1px; white-space: nowrap;
+  padding: 4px 9px; border-radius: 6px; cursor: pointer;
+  background: linear-gradient(180deg, #33333e, #202028);
+  color: #999; border: 1px solid #55555f;
+}
+.dp-auto.on {
+  color: var(--seg-green); border-color: var(--seg-green);
+  text-shadow: 0 0 6px rgba(53,255,110,.8);
+  box-shadow: 0 0 8px rgba(53,255,110,.4);
+}
+.dp-auto:active { filter: brightness(1.3); }
+.dp-vol {
+  margin-left: 6px; width: 26px; height: 24px; border-radius: 6px; cursor: pointer;
+  background: linear-gradient(180deg, #33333e, #202028);
+  color: #bbb; border: 1px solid #55555f; font-size: 12px; line-height: 1;
+}
+.dp-vol:active { filter: brightness(1.3); }
+.dp-body { display: flex; gap: 5px; align-items: stretch; }
+
+/* ===== 目押しTA タイマー表示 =====
+   専用の箱は作らず、既存の「総回転数」「合成確率」の中身を書き換えて表示する。
+   (タイムは桁数が多いので、TA中だけ文字サイズを詰める) */
+body.ta-mode .dp-side .dp-num { font-size: 13px; letter-spacing: 0; }
+/* 計測中は現在タイムを赤く、終了時は金色に */
+body.ta-mode.ta-run  #dpGosei { color: #ff5b5b; text-shadow: 0 0 8px rgba(255,91,91,.85); }
+body.ta-mode.ta-done #dpGosei { color: #ffd23b; text-shadow: 0 0 10px rgba(255,210,59,.9); }
+@media (max-width: 380px) { body.ta-mode .dp-side .dp-num { font-size: 11px; } }
+
+/* ===== ミニゲーム選択 ===== */
+#mgBtns { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+#mgBtns .menu-btn { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+#mgBtns .menu-btn small { font-size: 10px; color: #9aa3b5; font-weight: normal; letter-spacing: 0; }
+
+/* ===== 目押しTA 結果 ===== */
+.ta-newrec {
+  text-align: center; font-size: 15px; font-weight: bold; letter-spacing: 2px; color: #ffd23b;
+  text-shadow: 0 0 10px rgba(255,210,59,.9); margin-bottom: 6px;
+  animation: taNew .7s steps(2) infinite;
+}
+@keyframes taNew { 50% { opacity: .35; } }
+.ta-result-type { text-align: center; font-size: 13px; font-weight: bold; margin-bottom: 4px; }
+.ta-result-type.bb { color: #ff4d6d; text-shadow: 0 0 8px rgba(255,77,109,.6); }
+.ta-result-type.rb { color: #ffa93a; text-shadow: 0 0 8px rgba(255,169,58,.6); }
+.ta-result-time {
+  text-align: center; font-family: "DSEG7Modern", "Courier New", monospace; font-weight: bold; font-size: 40px; line-height: 1.1;
+  color: var(--seg-green); text-shadow: 0 0 14px rgba(53,255,110,.8); margin: 6px 0 8px;
+}
+.ta-result-best { text-align: center; font-size: 11px; color: #9aa3b5; margin-bottom: 12px; }
+@media (max-width: 380px) { .ta-result-time { font-size: 32px; } }
+.dp-grid { flex: 1.1; display: flex; gap: 4px; min-width: 0; }
+.dp-side { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dp-side .dp-item { flex: 1; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 4px; padding: 2px 6px; }
+.dp-side .dp-label { font-size: 8px; }
+.dp-side .dp-num { font-size: 12px; }
+.dp-item {
+  flex: 1 1 28%; background: #000; border: 1px solid #222; border-radius: 4px;
+  padding: 3px 4px; text-align: center; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; /* 縦中央寄せ */
+}
+/* ボーナス履歴グラフ (横10列=最新10ボーナス / 縦9段=700G分) */
+#bonusGraph { cursor: pointer; }
+#bonusGraph:active { filter: brightness(1.35); }
+#bonusGraph {
+  display: flex; gap: 2px; background: #000; border: 1px solid #222;
+  border-radius: 4px; padding: 4px; align-items: flex-end; flex-shrink: 0;
+}
+.bg-col { display: flex; flex-direction: column-reverse; gap: 2px; }
+.bg-cell { width: 7px; height: 7px; background: #131318; border-radius: 1px; }
+.bg-cell.g { background: #35ff6e; box-shadow: 0 0 3px rgba(53,255,110,.7); }
+.bg-cell.b { background: #ff3b3b; box-shadow: 0 0 3px rgba(255,59,59,.7); }
+.bg-cell.r { background: #ffd23b; box-shadow: 0 0 3px rgba(255,210,59,.7); }
+.dp-label { display: block; font-size: 8px; font-weight: bold; letter-spacing: .5px; white-space: nowrap; }
+.dp-num {
+  display: block; font-family: "DSEG7Modern", "Courier New", monospace; font-weight: bold;
+  font-size: 16px; line-height: 1.2; letter-spacing: 1px; white-space: nowrap;
+}
+.red    { color: var(--seg-red);    text-shadow: 0 0 6px rgba(255,59,59,.8); }
+.yellow { color: var(--seg-yellow); text-shadow: 0 0 6px rgba(255,210,59,.8); }
+.green  { color: var(--seg-green);  text-shadow: 0 0 6px rgba(53,255,110,.8); }
+
+/* ================= 筐体 ================= */
+#machine {
+  background: var(--frame-silver);
+  border-radius: 16px;
+  padding: 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.7), inset 0 1px 0 #fff;
+}
+
+/* --- 上部バナー --- */
+#topBanner {
+  background: var(--panel-red);
+  border: 3px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 8px 6px;
+  text-align: center;
+  box-shadow: inset 0 0 22px rgba(0,0,0,.5), inset 0 2px 4px rgba(255,255,255,.25);
+  position: relative; overflow: hidden;
+}
+.banner-inner { display: flex; flex-direction: column; line-height: 1.15; }
+.banner-sub { font-size: 8px; letter-spacing: 3px; color: #ffd9a0; }
+.banner-main {
+  font-size: 26px; font-weight: 900; font-style: italic; letter-spacing: 1px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #4d0408, 0 0 14px rgba(255,200,60,.6);
+}
+.banner-777 {
+  font-size: 14px; font-weight: 900; color: #fff; letter-spacing: 10px;
+  text-shadow: 0 0 8px #ff8, 1px 1px 0 #600;
+}
+/* [ゴーゴー3] ツノッチ (BET3ランプの上=リール左上の角のプレミア)。大きさ・位置は --tsu-w / --tsu-x / --tsu-y で調整 */
+#reelFrame { --tsu-w: 26px; --tsu-x: 0px; --tsu-y: -6px; }
+#tsunotti {
+  position: absolute; left: var(--tsu-x); top: var(--tsu-y); width: var(--tsu-w); height: auto;
+  opacity: 0; pointer-events: none; z-index: 2; -webkit-user-select: none; user-select: none;
+}
+/* 当選音中 (1回だけ・最後は非表示で止まる) */
+#tsunotti.tsu-hit-a  { animation: tsuHitA 5s linear forwards; }
+#tsunotti.tsu-hit-b  { animation: tsuHitB 4.5s linear forwards; }
+#tsunotti.tsu-hit-z1 { animation: tsuHitZ1 5.5s linear forwards; }
+#tsunotti.tsu-hit-z2 { animation: tsuHitZ2 6.75s linear forwards; }
+#tsunotti.tsu-hit-z3 { animation: tsuHitZ3 6.5s linear forwards; }
+/* BB中 (終了音まで繰り返し) */
+#tsunotti.tsu-fade08   { animation: tsuFade .8s linear infinite alternate; }
+#tsunotti.tsu-fade075  { animation: tsuFade .75s linear infinite alternate; }
+#tsunotti.tsu-blink025 { animation: tsuBlink .7s linear infinite; }
+/* 軍艦マーチ男性: 0〜3.5秒表示 → 5秒までフェードアウト */
+@keyframes tsuHitA { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+/* 軍艦マーチ女性: 0〜3.5秒表示 → 4.5秒までフェードアウト */
+@keyframes tsuHitB { 0%, 77.778% { opacity: 1; } 100% { opacity: 0; } }
+/* コロブチカ: 0〜5秒表示 → 5.5秒までフェードアウト */
+@keyframes tsuHitZ1 { 0%, 90.909% { opacity: 1; } 100% { opacity: 0; } }
+/* クラリネット: 0.4秒ずつ イン→アウト→イン→アウト / 1.6〜6.25秒表示 / 6.75秒までフェードアウト */
+@keyframes tsuHitZ2 {
+  0% { opacity: 0; } 5.926% { opacity: 1; } 11.852% { opacity: 0; } 17.778% { opacity: 1; }
+  23.703% { opacity: 0; } 23.704% { opacity: 1; } 92.593% { opacity: 1; } 100% { opacity: 0; }
+}
+/* 魔王: 0.25秒おきに表示/非表示×4セット / 2.75〜3.25秒フェードイン / 5.5秒まで表示 / 6.5秒までフェードアウト */
+@keyframes tsuHitZ3 {
+  0%, 3.845% { opacity: 1; } 3.846%, 7.691% { opacity: 0; }
+  7.692%, 11.537% { opacity: 1; } 11.538%, 15.384% { opacity: 0; }
+  15.385%, 19.230% { opacity: 1; } 19.231%, 23.076% { opacity: 0; }
+  23.077%, 26.922% { opacity: 1; } 26.923%, 42.308% { opacity: 0; }
+  50%, 84.615% { opacity: 1; } 100% { opacity: 0; }
+}
+@keyframes tsuFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tsuBlink { 0%, 49.99% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+#topBanner.bonus-flash { animation: bannerFlash .35s steps(2) infinite; }
+@keyframes bannerFlash {
+  0% { filter: brightness(1); } 50% { filter: brightness(1.9) saturate(1.5); } 100% { filter: brightness(1); }
+}
+
+/* --- 持ちメダルバー --- */
+#walletBar {
+  display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0;
+}
+.wallet-item {
+  flex: 1; background: #16161c; border: 1px solid #3a3a44; border-radius: 8px;
+  padding: 3px 3px; display: flex; align-items: baseline; justify-content: center; gap: 3px;
+  min-width: 0;
+}
+/* 画面が狭い時は2×2に折り返し(桁が多くても崩れない) */
+@media (max-width: 460px) {
+  .wallet-item { flex: 1 1 42%; }
+}
+.w-label { font-size: 8px; color: #9aa; white-space: nowrap; }
+.w-num { font-size: 13px; font-weight: bold; color: #7fd4ff; font-family: "Courier New", monospace; white-space: nowrap; }
+.w-unit { font-size: 8px; color: #9aa; }
+
+/* ================= リールセクション ================= */
+/* ===== リール周りの位置調整 (ここの数字だけ変えればOK) =====
+   --reel-down : リール・3/2/1ランプ・Start等をまとめて下げる量
+   --rw-pad-y  : 紺色の枠の内側、リールの上下に足す余白 (枠が縦に伸びる)
+   --gogo-w    : GOGO!CHANCEの横幅 (正方形)
+   --under-gap : リールと下の段(GOGO!CHANCE・CREDIT等)の間隔 */
+#reelSection { --reel-down: 6px; --rw-pad-y: 8px; --gogo-w: 56px; --under-gap: 3px; --tray-h: 22px; }
+#reelSection {
+  background: var(--reel-panel);
+  border: 3px solid var(--reel-border);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: inset 0 0 26px rgba(0,0,0,.55);
+}
+#reelFrame {
+  display: flex; align-items: stretch; gap: 5px;
+  background: none; /* 3リールの枠の外側はフレームの色をそのまま見せる */
+  padding: 2px;
+  margin-top: var(--reel-down);
+  position: relative; /* ツノッチの配置基準 */
+}
+
+/* BETランプ */
+#betLamps { display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 4px 2px; } /* 3・2・1の間隔は gap で調整 */
+.bet-lamp {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: #3a2a08; color: #6b5a20; border: 1px solid #221800;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 900; transition: all .12s;
+}
+.bet-lamp.on {
+  background: radial-gradient(circle at 35% 30%, #fff6c8, #ffce1f 60%, #c78a00);
+  color: #5a3a00; box-shadow: 0 0 10px #ffd23b;
+}
+
+/* リール窓 */
+#reelWindow {
+  flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+  background: #050507;               /* リールとリールの間は黒 */
+  padding: calc(4px + var(--rw-pad-y)) 4px;
+  border: 3px solid #1c2a78;         /* 実機風の紺枠 */
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #c9a23a, inset 0 0 0 1px #c9a23a, inset 0 3px 10px rgba(0,0,0,.9); /* 細い金線 */
+}
+.reel {
+  position: relative; overflow: hidden; background: #fff; /* リール背景は白 */
+  border-radius: 4px; border: 2px solid #111;
+  height: var(--windowH, 180px);
+}
+.strip { position: absolute; top: 0; left: 0; width: 100%; will-change: transform; }
+.cell { position: relative; width: 100%; height: var(--cellH, 60px); margin-bottom: var(--cellGap, 10px); background: #fff; }
+.cell img { width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; }
+/* 777 / 77BAR が揃ったマスの点滅: 7・BARの色だけが 明るい⇔暗い (0.2秒ごと)。速さは .4s で調整
+   暗さは script.js の WIN_DIM_K で調整 */
+.cell .dim-ov {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none;
+  animation: winBlink .4s steps(1) infinite;
+}
+@keyframes winBlink { 0% { opacity: 0; } 50% { opacity: 1; } }
+/* [ファンキー2] 777揃い: 高速点滅 (周期は html[data-machine="funky2"] の --bb-blink) */
+.cell.win-fast .dim-ov { animation-duration: var(--bb-blink, .4s); }
+/* [ファンキー2] 777揃い中は、揃った7以外の小役と白背景を暗く (レバーONで戻る) */
+#reelWindow.bb-dim .cell:not(.win-blink) { filter: brightness(.38); } /* 揃った7のマスは script.js の BB_DIM_BRIGHT(.38) で白い所(背景・7の中の白ライン)を暗く */
+.cell .bb-ov { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#reelWindow.bb-dim .reel, #reelWindow.bb-dim .strip { background: #616161; } /* 小役の隙間 (白×0.38) */
+/* リール回転中のぼかしは目押し重視のため廃止 */
+.reel .shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg,
+     rgba(0,0,0,.55) 0%, rgba(255,255,255,0) 16%,
+     rgba(255,255,255,.10) 46%, rgba(255,255,255,.10) 54%,
+     rgba(255,255,255,0) 84%, rgba(0,0,0,.55) 100%);
+}
+#reelWindow.win-flash .reel { animation: reelWin .3s steps(2) 4; }
+/* 2確目: 2リール止めた時点でボーナス確定と分かった時の枠演出 */
+#reelWindow.two-kaku .reel { animation: twoKaku .2s steps(2) 6; }
+@keyframes twoKaku { 50% { box-shadow: 0 0 0 3px #ff4d6d, 0 0 20px #ff4d6d; } }
+@keyframes reelWin { 50% { box-shadow: 0 0 0 3px #ffd23b, 0 0 18px #ffd23b; } }
+
+/* 状態ランプ */
+#stateLamps { display: flex; flex-direction: column; justify-content: space-between; padding: 2px 2px; gap: 2px; }
+.state-lamp {
+  font-size: 8px; font-weight: bold; text-align: center; line-height: 1.1;
+  border: 1px solid #000; border-radius: 4px;
+  padding: 4px 3px; min-width: 42px; transition: all .12s; font-style: italic;
+  /* 消灯時: 各色の暗いトーン (--lampOff/--lampBg) を使う。点灯で明るいトーンへ */
+  color: var(--lampOff, #4a3208); background: var(--lampBg, #241a05);
+  text-shadow: none;
+}
+/* 実機パネル準拠の色分け: Start=赤 / Replay=青 / Wait=緑 / Insert Medals=白 */
+#lampStart  { --lampOff: #5c1414; --lampBg: #1e0707; --lampOn: #ff4d4d; --lampGlow: #ff2020; }
+#lampReplay { --lampOff: #14395c; --lampBg: #050f1e; --lampOn: #4db8ff; --lampGlow: #1e90ff; }
+#lampWait   { --lampOff: #145c28; --lampBg: #051e0d; --lampOn: #4dff86; --lampGlow: #20ff60; }
+#lampInsert { --lampOff: #56565e; --lampBg: #131316; --lampOn: #ffffff; --lampGlow: #dfe6ff; }
+.state-lamp.on {
+  color: var(--lampOn, #ffe27a);
+  text-shadow: 0 0 6px var(--lampGlow, #ffb830), 0 0 12px var(--lampGlow, #ffb830);
+  box-shadow: inset 0 0 10px rgba(255,255,255,.12), 0 0 9px var(--lampGlow, #ffb830);
+}
+/* Insert Medals: 0.20秒ごとの点滅 (点灯0.20s → 消灯0.20s の0.4s周期) */
+.state-lamp.blink { animation: lampBlink .4s steps(1, end) infinite; }
+@keyframes lampBlink {
+  0%, 49.9% {
+    color: var(--lampOn, #fff);
+    text-shadow: 0 0 6px var(--lampGlow, #fff), 0 0 12px var(--lampGlow, #fff);
+    box-shadow: inset 0 0 10px rgba(255,255,255,.12), 0 0 9px var(--lampGlow, #fff);
+  }
+  50%, 100% {
+    color: var(--lampOff, #4a3208);
+    text-shadow: none;
+    box-shadow: none;
+  }
+}
+
+/* --- ランプ + 7セグ --- */
+/* 1段目: GOGOランプ・数字 / 2段目: 黒いフレーム(MAXBET・投入口が乗る) */
+#underReel {
+  display: grid; grid-template-columns: 1fr auto 1fr; grid-template-rows: auto var(--tray-h);
+  align-items: center; column-gap: 6px; row-gap: 4px; margin-top: var(--under-gap);
+}
+#gogoLamp { grid-column: 1; grid-row: 1; justify-self: start; align-self: start; width: var(--gogo-w); flex-shrink: 0; position: relative; }
+#segArea { grid-column: 2; grid-row: 1; align-self: start; }
+#blackTray { /* 立体的な黒いフレーム (光沢・縁のハイライト・内側の影) */
+  grid-column: 1 / -1; grid-row: 2; align-self: stretch; position: relative;
+  margin: 0 -6px -6px; border-radius: 6px 6px 9px 9px; /* パネルの枠のすぐ内側まで (下の角はパネルの丸みに合わせる) */
+  background: linear-gradient(180deg, #34343a 0%, #121215 38%, #050507 70%, #101013 100%);
+  border: 1px solid #000;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -2px 4px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.18), 0 2px 4px rgba(0,0,0,.5);
+}
+/* メッセージバーを表示している時は、下には広げない (バーと重ならないように) */
+#reelSection.msg-on #blackTray { margin-bottom: 0; border-radius: 6px; }
+#blackTray::before { /* 光沢 */
+  content: ''; position: absolute; left: 0; right: 0; top: 1px; height: 40%; border-radius: 6px 6px 50% 50% / 6px 6px 100% 100%; /* 左右いっぱい */
+  background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0));
+}
+/* 強ガコッ!: 告知音が大きいプレミア。ランプが一瞬強く光る */
+#gogoLamp.strong-gako { animation: strongGako .9s ease-out; }
+@keyframes strongGako {
+  0%   { filter: brightness(2.6) saturate(1.5); transform: scale(1.10); }
+  30%  { filter: brightness(1.8) saturate(1.3); transform: scale(1.04); }
+  100% { filter: none; transform: scale(1); }
+}
+#gogoLamp img { width: 100%; display: block; border-radius: 8px; }
+#gogoImgOn { position: absolute; inset: 0; } /* 点灯画像を重ねて即時切り替え(フェード防止) */
+#gogoLamp img[hidden] { display: none; }
+#gogoLamp.lit img { animation: gogoGlow 1s ease-in-out infinite; }
+/* ゴーゴー3の後ペカ: 0.25秒かけてふわっと点灯 → その後は通常の明滅 */
+#gogoLamp.lit.fade-in #gogoImgOn { animation: lampFadeIn .25s ease-out both, gogoGlow 1s ease-in-out .25s infinite; }
+@keyframes lampFadeIn { from { opacity: 0; } to { opacity: 1; } }
+/* ゴーゴー3: 777/77BARが揃った時のフェード消灯 (秒数は script.js の MACHINES.gogo.lampFadeOut) */
+#gogoLamp.fade-out #gogoImgOn { animation: lampFadeOut var(--lamp-out, .25s) linear both; }
+@keyframes lampFadeOut {
+  from { opacity: 1; filter: drop-shadow(0 0 4px rgba(120,120,255,.9)); }
+  to   { opacity: 0; filter: drop-shadow(0 0 4px rgba(120,120,255,.9)); }
+}
+#gogoImgRainbow { position: absolute; inset: 0; z-index: 2; } /* CHANCE文字のみの透過画像(GOGO1の上に重ねる) */
+/* 白文字を着色してから色相を回す(sepia→saturateで白に色を乗せる方式) */
+#gogoLamp.lit.rainbow #gogoImgRainbow {
+  animation: chanceRainbow 1.4s linear infinite;
+}
+@keyframes chanceRainbow {
+  0%   { filter: sepia(1) saturate(8) hue-rotate(0deg)   brightness(1.1) drop-shadow(0 0 6px rgba(255,255,255,.55)); }
+  100% { filter: sepia(1) saturate(8) hue-rotate(360deg) brightness(1.1) drop-shadow(0 0 6px rgba(255,255,255,.55)); }
+}
+}
+@keyframes gogoGlow {
+  0%,100% { filter: drop-shadow(0 0 4px rgba(120,120,255,.9)) brightness(1); }
+  50%     { filter: drop-shadow(0 0 16px rgba(160,120,255,1)) brightness(1.25); }
+}
+#segArea { flex: 0 1 auto; display: flex; align-items: flex-start; gap: 12px; }
+/* 実機と同じく、数字だけを小さな四角で囲み、ラベルは四角の下 (CREDIT/PAY OUT=2桁分・COUNT=3桁分) */
+.seg-box { flex: 0 0 auto; text-align: center; }
+.seg-frame {
+  display: inline-block; background: #000; border: 2px solid #2c0509; border-radius: 5px;
+  padding: 2px 4px 1px; box-shadow: inset 0 0 8px rgba(0,0,0,.9); line-height: 0;
+}
+.seg-value {
+  /* 固定桁(2桁/3桁)のかたまりを枠の中央に置き、その中で数字を右寄せ */
+  position: relative; display: inline-block; vertical-align: top; white-space: nowrap; text-align: right;
+  font-family: "DSEG7Modern", "Courier New", monospace; font-weight: bold;
+  font-size: 16px; line-height: 19px; color: var(--seg-pink);
+  text-shadow: 0 0 8px rgba(255,85,120,.9);
+  min-height: 19px;
+}
+.seg-ghost { /* 消灯している7セグ (光らせない) */
+  position: absolute; left: 0; top: 0; right: 0;
+  color: var(--seg-off); text-shadow: none; pointer-events: none;
+}
+.seg-on { position: relative; }
+.seg-pad { color: transparent; text-shadow: none; } /* 左側の空き桁 (透明の8で幅だけ確保) */
+.seg-label { display: block; font-size: 7px; font-weight: bold; color: var(--gold); letter-spacing: .5px; margin-top: 2px; white-space: nowrap;
+  text-shadow: 0 1px 1px rgba(0,0,0,.8); }
+
+/* MAXBET: CREDITの左下の平たい赤丸 (押せてCREDITがある時は0.2秒間隔で点滅) */
+.maxbet-flat {
+  grid-column: 1; grid-row: 2; justify-self: end; align-self: center; margin-top: 4px; /* 黒いフレームの上 (CREDITの左下)。下に広げた分だけ中央へ */
+  margin-right: -4px; /* 大きくした分、左端・下端の位置を保って右上へ広げる */
+  width: 40px; height: 17px; padding: 0; border-radius: 50%; cursor: pointer; position: relative; z-index: 2;
+  border: 1px solid #3a0004;
+  background: radial-gradient(ellipse at 50% 35%, #ff6b6b, #d4101c 55%, #7c0008);
+  box-shadow: 0 3px 0 #2a0003, 0 4px 5px rgba(0,0,0,.6), inset 0 1px 1px rgba(255,255,255,.45);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .05s, box-shadow .05s, filter .1s;
+}
+#reelSection.msg-on .maxbet-flat { margin-top: -2px; }
+.maxbet-flat::before { content: ''; position: absolute; inset: -10px; } /* 透明なタップ範囲 (約60×37px) */
+.maxbet-flat span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 5px; font-weight: bold; letter-spacing: .3px; color: rgba(255,255,255,.85); white-space: nowrap; pointer-events: none; }
+.maxbet-flat:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #2a0003, 0 2px 3px rgba(0,0,0,.6), inset 0 1px 1px rgba(255,255,255,.45); }
+.maxbet-flat:disabled { filter: brightness(.55) saturate(.8); cursor: default; }
+.maxbet-flat.blink { animation: maxbetBlink .4s steps(1, end) infinite; }
+@keyframes maxbetBlink { /* 明るい赤 ⇔ 白っぽい赤 (0.2秒ずつ) */
+  0%, 49.9% { background: radial-gradient(ellipse at 50% 35%, #ffe3e3, #ff7a7a 50%, #c4121c); box-shadow: 0 3px 0 #2a0003, 0 0 9px rgba(255,140,140,.95), inset 0 1px 1px rgba(255,255,255,.7); }
+  50%, 100% { background: radial-gradient(ellipse at 50% 35%, #ff6b6b, #d4101c 55%, #7c0008); }
+}
+
+/* --- メッセージバー --- */
+#msgBar {
+  margin-top: 6px; background: #08080a; border: 1px solid #333; border-radius: 6px;
+  text-align: center; font-size: 12px; font-weight: bold; color: #ffd23b;
+  padding: 5px 4px; min-height: 26px; letter-spacing: .5px;
+  text-shadow: 0 0 6px rgba(255,210,59,.5);
+}
+#msgBar.big { color: #ff5f9e; animation: msgBlink .4s steps(2) infinite; }
+#msgBar[hidden] { display: none; } /* メッセージバーOFF時は下のパネルが上に詰まる */
+@keyframes msgBlink { 50% { opacity: .55; } }
+
+/* ================= 操作パネル =================
+   実機と同じく「銀色のベース」に黒いフレームを乗せる構成。
+   上の銀の帯: 貸出・精算・☰ / 下の段: [黒:1BET・CREDIT] [レバー(銀の受け台)] [黒い台形:停止×3] [黒:鍵穴] */
+#controlPanel {
+  margin-top: 8px; border-radius: 12px; padding: 8px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, rgba(0,0,0,.03) 1px 3px), /* ヘアライン */
+    linear-gradient(180deg, #f3f4f7 0%, #d3d6dc 16%, #aeb2ba 52%, #c9ccd2 80%, #8f949c 100%);
+  border: 1px solid #5d6169;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(0,0,0,.25), 0 3px 8px rgba(0,0,0,.5);
+}
+.ctrl-row.top { display: flex; align-items: center; gap: 5px; margin-bottom: 18px; } /* 下段との押し間違い防止 */
+.sub-btn {
+  flex: 1; height: 34px; padding: 0 2px; border-radius: 8px; border: 1px solid #222;
+  background: linear-gradient(180deg, #5a5a64, #2c2c33);
+  color: #fff; font-size: 10px; font-weight: bold; cursor: pointer;
+  box-shadow: 0 3px 0 #2a2b30, 0 4px 4px rgba(0,0,0,.35); line-height: 1.2;
+  transition: transform .05s, box-shadow .05s, filter .1s;
+}
+.sub-btn small { display: block; font-size: 8px; color: #ccc; }
+.sub-btn.gear { flex: 0 0 40px; font-size: 16px; background: linear-gradient(180deg,#c93a8e,#7a1a54); }
+.sub-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 #111; }
+.sub-btn:disabled { filter: grayscale(.9) brightness(.55); cursor: default; }
+
+/* 下の段 */
+.ctrl-row.main {
+  --stop: 34px;      /* 停止ボタンの見た目の大きさ (実機寄りの小さめ) */
+  --stop-hit: 44px;  /* タップできる範囲 (透明な余白で広げる) */
+  --stop-gap: 10px;  /* 見た目の間隔 = 10px + (44-34)px = 約20px */
+  display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 6px; min-height: 60px;
+}
+/* 黒いフレーム (左・右) */
+.cp-frame {
+  align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 5px 6px; border-radius: 7px;
+  background: linear-gradient(180deg, #2a2a2f 0%, #0c0c0f 55%, #18181c 100%);
+  border: 1px solid #4b4f57;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.9), inset 0 -1px 0 rgba(255,255,255,.08), 0 1px 0 rgba(255,255,255,.75);
+}
+.cp-right { padding: 5px 8px; }
+
+/* 1BET・CREDIT (ラベルは実機と同じく上) */
+.bet1-wrap { display: flex; flex-direction: column; align-items: center; }
+.cp-left .lever-label { font-size: 6px; letter-spacing: .5px; margin: 0 0 3px; color: #aab; }
+.bet1-wrap.disabled .lever-label { filter: grayscale(.8) brightness(.6); } /* LEVERと同じ動き */
+.bet1-round {
+  width: 26px; height: 26px; border-radius: 50%; cursor: pointer; padding: 0;
+  border: 3px solid #1a1a1e;
+  background: radial-gradient(circle at 36% 30%, #ffffff, #c9ccd2 50%, #868a92);
+  box-shadow: 0 0 0 1px #4a4d55, 0 2px 0 1px #000, inset 0 -2px 3px rgba(0,0,0,.3);
+  transition: transform .05s, box-shadow .05s, filter .1s;
+}
+.bet1-round:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 1px #4a4d55, 0 0 0 1px #000, inset 0 -2px 3px rgba(0,0,0,.3); }
+.bet1-round:disabled { filter: grayscale(.9) brightness(.55); cursor: default; }
+.credit-round {
+  width: 15px; height: 15px; border-radius: 50%; cursor: pointer; padding: 0; margin: 3px 0;
+  border: 2px solid #1a1a1e;
+  background: radial-gradient(circle at 38% 32%, #ff8a8a, #c3121c 55%, #5e0006);
+  box-shadow: 0 0 0 1px #4a4d55, 0 2px 0 1px #000, inset 0 1px 1px rgba(255,255,255,.5);
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+  transition: transform .05s, box-shadow .05s, filter .1s;
+}
+.credit-round.pushed:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 1px #4a4d55, inset 0 1px 1px rgba(255,255,255,.5); }
+.credit-round:disabled { filter: grayscale(.7) brightness(.5); cursor: default; }
+
+/* レバー: 縦棒なし。銀色の丸い受け台に黒い玉 */
+#lever {
+  position: relative; width: 48px; height: 58px; flex-shrink: 0; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+}
+#lever::before { /* 銀の受け台 */
+  content: ''; position: absolute; left: 50%; top: 4px; width: 42px; height: 42px; margin-left: -21px; border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, #0c0c0f 0 34%, #3a3c42 36%, transparent 40%),
+    radial-gradient(circle at 35% 28%, #ffffff, #cfd2d8 45%, #868b94 78%, #5b5f67);
+  box-shadow: 0 2px 3px rgba(0,0,0,.55), inset 0 -2px 3px rgba(0,0,0,.35);
+}
+.lever-stick { display: none; }
+.lever-ball {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #8d8d95, #26262b 45%, #040405 80%);
+  position: absolute; top: 13px; left: 50%; transform: translateX(-50%);
+  box-shadow: 0 3px 4px rgba(0,0,0,.7), inset 0 -3px 5px rgba(0,0,0,.6);
+  transition: transform .1s;
+}
+#lever.pushed .lever-ball { transform: translateX(-50%) translateY(3px) scale(.92); }
+#lever.disabled { filter: grayscale(.8) brightness(.6); cursor: default; }
+.lever-label { font-size: 9px; font-weight: bold; color: #aab; letter-spacing: 2px; margin-top: 3px; }
+#lever .lever-label { font-size: 6px; letter-spacing: 1px; color: #3d4048; margin: 0; }
+
+/* 停止ボタン: 黒い台形フレームの中央に3つ */
+#stopBtns {
+  position: relative; display: flex; justify-content: center; align-items: center; gap: var(--stop-gap);
+  padding: 7px 8px 8px; align-self: stretch;
+}
+#stopBtns::before, #stopBtns::after {
+  content: ''; position: absolute; pointer-events: none;
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 6% 100%); /* 上が広い台形 */
+}
+#stopBtns::before { inset: 0; background: linear-gradient(180deg, #5c6068, #23252a); }              /* 縁 */
+#stopBtns::after  { inset: 2px; background: linear-gradient(180deg, #24242a 0%, #0a0a0c 60%, #141418 100%); } /* 黒い内側 */
+.stop-btn {
+  width: var(--stop-hit); height: var(--stop-hit); padding: 0; border: 0; background: none;
+  position: relative; z-index: 1; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.stop-btn span { /* 見た目: 灰色の枠 + 銀色の押し面 */
+  position: absolute; left: 50%; top: 50%; box-sizing: border-box;
+  width: var(--stop); height: var(--stop); margin: calc(var(--stop) / -2) 0 0 calc(var(--stop) / -2);
+  border-radius: 50%; border: 4px solid #b3b7bf;
+  background: radial-gradient(circle at 38% 30%, #ffffff, #d2d5da 50%, #8e929a);
+  box-shadow: 0 0 0 2px #050506, 0 3px 0 2px #000, inset 0 -2px 3px rgba(0,0,0,.3);
+  transition: transform .05s, border-color .06s, box-shadow .06s;
+}
+.stop-btn.active span { /* 押せる間: 灰色の枠が赤く光る */
+  border-color: #ff6262;
+  box-shadow: 0 0 0 2px #050506, 0 3px 0 2px #000, 0 0 10px 1px rgba(255,40,40,.95), inset 0 0 4px rgba(255,140,140,.9);
+}
+.stop-btn::after { /* 「GO!」: 押せる間だけ表示 */
+  content: 'GO!'; position: absolute; pointer-events: none; opacity: 0;
+  left: calc(50% + var(--stop) / 2 + 1px); top: calc(50% - var(--stop) / 2 - 6px);
+  font: italic 900 6.5px/1 Arial, sans-serif; color: #ffd21a; transform: rotate(-24deg);
+  text-shadow: 0 0 2px #000;
+}
+.stop-btn.active::after { opacity: 1; }
+/* 停止ボタンを押している間は、全部のGO!と赤い光が消える */
+#stopBtns.holding .stop-btn span { border-color: #b3b7bf; box-shadow: 0 0 0 2px #050506, 0 3px 0 2px #000, inset 0 -2px 3px rgba(0,0,0,.3); }
+#stopBtns.holding .stop-btn::after { opacity: 0; }
+.stop-btn:active:not(:disabled) span,
+.stop-btn.pushed span { transform: translateY(2px); box-shadow: 0 0 0 2px #050506, 0 1px 0 2px #000, inset 0 -2px 3px rgba(0,0,0,.3); }
+.stop-btn:disabled { cursor: default; }
+
+/* 鍵穴 (飾り) */
+.keyhole {
+  position: relative; width: 20px; height: 20px; border-radius: 50%; flex: 0 0 auto;
+  background: radial-gradient(circle at 35% 30%, #f4f5f8, #a3a8b1 55%, #5e636c);
+  border: 2px solid #2a2a30; box-shadow: 0 0 0 1px #555a62, 0 2px 2px rgba(0,0,0,.6);
+}
+.keyhole::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 9px; border-radius: 1px;
+  background: #1c1c20; transform: translate(-50%, -50%);
+}
+
+/* 画面が狭いスマホ */
+@media (max-width: 380px) {
+  #reelSection { --gogo-w: 50px; }
+  .maxbet-flat { width: 36px; height: 16px; }
+  .ctrl-row.main { --stop: 32px; --stop-hit: 40px; --stop-gap: 8px; gap: 5px; }
+  .cp-frame { padding: 5px 5px; gap: 4px; }
+  #lever { width: 44px; }
+  #stopBtns { padding: 7px 7px 8px; }
+}
+@media (max-width: 340px) {
+  #reelSection { --gogo-w: 44px; }
+  .maxbet-flat { width: 31px; height: 14px; }
+  #segArea { gap: 7px; }
+  .ctrl-row.main { --stop: 30px; --stop-hit: 36px; --stop-gap: 6px; grid-template-columns: auto auto 1fr; }
+  .cp-right { display: none; } /* 幅が足りない時は鍵穴を省略 */
+}
+
+#keyGuide { text-align: center; font-size: 9px; color: #3d4048; margin-top: 8px; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+
+/* ================= メダル投入口 =================
+   1280×1280の3枚(背面Insert_1 / メダル / 前面Insert_2)のうち、絵のある範囲(x128〜1128, y293〜888)をボタンに表示。
+   --sw = 投入口の表示幅 (絵の幅1000px分)。メダルは前面の裏に沈み、y860より下は切り取る(投入口の下から突き抜けない) */
+.slot-btn {
+  --sw: clamp(54px, 17vw, 70px);
+  /* PAY OUTの右下。黒いフレームと表示パネルに半分ずつかかる */
+  grid-column: 3; grid-row: 1 / span 2; justify-self: start; align-self: end; margin-left: 10px;
+  margin-bottom: calc(var(--tray-h) - var(--sw) * .595 / 2);
+  position: relative; width: var(--sw); height: calc(var(--sw) * .595);
+  padding: 0; border: 0; background: none; cursor: pointer; z-index: 2;
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.slot-canvas {
+  position: absolute; pointer-events: none;
+  width: calc(var(--sw) * 1.28); height: calc(var(--sw) * 1.28);
+  left: calc(var(--sw) * -.128); top: calc(var(--sw) * -.293);
+  transition: filter .15s;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.55));
+}
+.slot-canvas img, .slot-medals { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.slot-medals { clip-path: inset(0 0 32.8% 0); } /* 860/1280より下は表示しない */
+.slot-medal {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  animation: medalIn .34s forwards;
+}
+@keyframes medalIn { /* 少し上からスライド → イメージ位置を通過 → 前面の裏へ沈む */
+  0%   { transform: translateY(-20%); opacity: 0; animation-timing-function: ease-out; }
+  20%  { opacity: 1; }
+  42%  { transform: translateY(0);     opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: translateY(32%);   opacity: 1; }
+}
+.slot-btn.off .slot-canvas { filter: grayscale(.6) brightness(.6) drop-shadow(0 2px 2px rgba(0,0,0,.55)); }
+.slot-fallback { display: none; }
+.slot-btn.noimg { /* 画像が読み込めない時は文字ボタン */
+  border-radius: 8px; border: 1px solid #222; background: linear-gradient(180deg, #8d8d97, #4a4a52);
+  box-shadow: 0 3px 0 #111; color: #fff; font-size: 9px; font-weight: bold; line-height: 1.2;
+}
+.slot-btn.noimg .slot-canvas { display: none; }
+.slot-btn.noimg .slot-fallback { display: block; }
+.slot-btn.noimg.off { filter: grayscale(.9) brightness(.55); }
+
+/* ================= フッター ================= */
+#footer { text-align: center; margin-top: 12px; font-size: 11px; }
+#footer a { color: #8fa4c9; text-decoration: none; letter-spacing: 1px; }
+#footer a:hover { color: #cfe0ff; text-decoration: underline; }
+
+/* ================= モーダル ================= */
+#modalOverlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 50;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+#modalOverlay[hidden] { display: none; }
+#modal {
+  width: 100%; max-width: 360px; max-height: 90vh; overflow-y: auto;
+  background: linear-gradient(180deg, #24242c, #15151a);
+  border: 2px solid #55555f; border-radius: 14px; padding: 16px;
+}
+#modal h2 { text-align: center; font-size: 18px; letter-spacing: 4px; color: var(--gold); margin-bottom: 12px; }
+.modal-section { margin-bottom: 14px; }
+.modal-section h3 { font-size: 13px; color: #cdd; border-bottom: 1px solid #444; padding-bottom: 4px; margin-bottom: 8px; }
+.current-setting { float: right; font-size: 11px; color: #7fd4ff; }
+#settingBtns, #speedBtns, #aspeedBtns { display: flex; gap: 6px; }
+#speedBtns { margin-bottom: 4px; }
+/* オート速度は5個並ぶため、隙間を詰めて必ず1行に収める */
+#aspeedBtns { gap: 4px; flex-wrap: nowrap; margin-bottom: 8px; }
+.setting-btn, .speed-btn, .aspeed-btn {
+  flex: 1; padding: 10px 0; border-radius: 8px; font-size: 15px; font-weight: bold;
+  background: #33333c; color: #ccc; border: 1px solid #555; cursor: pointer;
+}
+.speed-btn, .aspeed-btn { font-size: 13px; padding: 8px 0; }
+/* オート速度ボタン(5個)は等幅・最小幅0で1行に収める。余計な左右余白を作らない */
+.aspeed-btn {
+  flex: 1 1 0; min-width: 0; padding: 8px 1px; font-size: 12px;
+  letter-spacing: -0.03em; white-space: nowrap; text-align: center;
+}
+.setting-btn.selected, .speed-btn.selected, .aspeed-btn.selected { background: linear-gradient(180deg,#ffb62e,#d17700); color: #402800; border-color: #ffda8a; box-shadow: 0 0 10px rgba(255,182,46,.6); }
+/* 無効化されたボタン(オート倍速モードON時の×0.25/×0.5、OFF時のオート速度)はグレーアウト */
+.speed-btn:disabled, .aspeed-btn:disabled { opacity: .32; cursor: not-allowed; filter: grayscale(.7); }
+.speed-btn:disabled.selected, .aspeed-btn:disabled.selected { opacity: .5; }
+.toggle-row {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; padding: 8px 2px; cursor: pointer; color: #eee;
+}
+.toggle-row small { display: block; font-size: 10px; color: #99a; }
+.toggle-row input { width: 22px; height: 22px; accent-color: #ffb62e; cursor: pointer; }
+.gold-btn {
+  width: 100%; margin-top: 8px; padding: 11px 0; border-radius: 8px;
+  font-size: 13px; font-weight: bold; cursor: pointer;
+  background: linear-gradient(180deg, #ffb62e, #d17700); color: #402800; border: 1px solid #ffda8a;
+}
+.gold-btn.armed {
+  background: linear-gradient(180deg, #ff5f9e, #c2185b); color: #fff; border-color: #ff9ac0;
+  box-shadow: 0 0 10px rgba(255,95,158,.6);
+}
+.gold-btn:disabled { filter: grayscale(.9) brightness(.6); cursor: default; }
+.vol-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  font-size: 12px; color: #bcc; padding: 2px 2px 8px;
+}
+.vol-row input[type=range] { flex: 1; accent-color: #ffb62e; cursor: pointer; height: 20px; }
+.reset-btns { display: flex; gap: 8px; }
+.danger-btn {
+  flex: 1; padding: 9px 0; border-radius: 8px; font-size: 12px; font-weight: bold;
+  background: #4a1418; color: #ff9a9a; border: 1px solid #7a2a30; cursor: pointer;
+}
+.danger-btn:active { background: #6a1c22; }
+#btnCloseModal {
+  width: 100%; padding: 11px 0; border-radius: 8px; font-size: 14px; font-weight: bold;
+  background: linear-gradient(180deg,#5a5a64,#2c2c33); color: #fff; border: 1px solid #777; cursor: pointer;
+}
+.modal-credit { text-align: center; font-size: 10px; color: #778; margin-top: 12px; line-height: 1.6; }
+.modal-credit a { color: #8fa4c9; }
+
+/* ================= ハンバーガーメニュー ================= */
+#menuBtns { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.menu-btn {
+  display: block; width: 100%; padding: 11px 12px; text-align: left;
+  background: linear-gradient(180deg, #33333e, #202028); color: #fff;
+  border: 1px solid #55555f; border-radius: 10px;
+  font-size: 14px; font-weight: bold; letter-spacing: 1px;
+  position: relative;
+}
+.menu-btn::after { content: '›'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #888; font-size: 16px; }
+.menu-btn small { margin-left: 8px; font-size: 10px; color: #ffce8a; font-weight: normal; }
+.menu-btn:active:not(:disabled) { filter: brightness(1.25); }
+.menu-btn:disabled { filter: grayscale(.8) brightness(.55); cursor: default; }
+.menu-btn:disabled::after { content: ''; }
+
+/* ================= サブポップアップ (台設定/システム設定/確認) ================= */
+.sub-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 60; /* ルートメニュー(50)より上 */
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.sub-overlay[hidden] { display: none; }
+.sub-modal {
+  width: 100%; max-width: 340px; max-height: 90vh; overflow-y: auto;
+  background: linear-gradient(180deg, #24242c, #15151a);
+  border: 2px solid #55555f; border-radius: 14px; padding: 16px;
+}
+.sub-modal h2 { text-align: center; font-size: 15px; letter-spacing: 4px; color: var(--gold); margin-bottom: 12px; }
+.sub-close {
+  display: block; width: 100%; margin-top: 12px; padding: 9px;
+  background: linear-gradient(180deg, #4a4a55, #2a2a32); color: #fff;
+  border: 1px solid #666; border-radius: 8px; font-size: 13px; font-weight: bold;
+}
+#confirmOverlay { z-index: 70; } /* 確認は最前面 */
+#confirmMsg { font-size: 13px; color: #eee; line-height: 1.7; text-align: center; margin: 6px 0 14px; white-space: pre-line; }
+.confirm-btns { display: flex; gap: 8px; }
+.confirm-btns .danger-btn { flex: 1; }
+.confirm-btns .sub-close { flex: 1; margin-top: 0; }
+
+/* ================= カスタム設定モード ================= */
+.custom-note { font-size: 10px; color: #99a; line-height: 1.6; margin-bottom: 10px; }
+.custom-row { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+.custom-row label { flex: 1; font-size: 12px; color: #ddd; font-weight: bold; }
+.custom-row .frac { font-size: 12px; color: #aab; }
+.custom-row .c-off { flex: none; display: flex; align-items: center; gap: 3px; font-size: 10px; color: #d8a0a0; font-weight: bold; }
+.custom-row input[type="number"]:disabled { opacity: .35; }
+.custom-row input {
+  width: 90px; padding: 6px 8px; text-align: right;
+  background: #0d0d11; color: var(--seg-green); border: 1px solid #444; border-radius: 6px;
+  font-family: "Courier New", monospace; font-size: 13px; font-weight: bold;
+}
+.custom-status { font-size: 11px; color: var(--gold); text-align: center; margin: 4px 0 8px; }
+.custom-btns { display: flex; gap: 8px; margin-top: 10px; }
+/* 無効☑の一括切り替え */
+.custom-bulk { display: flex; justify-content: flex-end; margin: 2px 0 6px; }
+#btnCustomAllOff {
+  padding: 6px 12px; border-radius: 8px; border: 1px solid #8a5a5a;
+  background: linear-gradient(180deg, #3a2a2e, #241a1d); color: #f0b8b8;
+  font-size: 11px; font-weight: bold; letter-spacing: .5px; cursor: pointer;
+}
+#btnCustomAllOff:active { transform: translateY(1px); }
+.custom-btns .gold-btn { flex: 1.2; margin: 0; }
+.custom-btns .sub-close { flex: 1; margin-top: 0; }
+
+/* ファンメイド表記 (メニュー下部) */
+.fan-note { margin-top: 8px; font-size: 9px; line-height: 1.5; color: #99a; text-align: center; }
+
+/* ================= S-ZONEテスト (ゴッドジャグラーEX) ================= */
+#btnCustomProb, #btnSzTest { margin-top: 8px; } /* 台設定: スキップ・カスタム設定・S-ZONEテストの間隔(他のボタンと同じ8px) */
+.sz-test-btn small { display: block; font-size: 10px; font-weight: normal; margin-top: 2px; opacity: .85; }
+
+/* ================= プレミア設定 (台設定) ================= */
+.peka-row { display: flex; gap: 8px; margin-top: 8px; }
+.peka-row .gold-btn { margin-top: 0; padding: 9px 6px; font-size: 12px; line-height: 1.35; }
+.peka-row #btnForcePeka { flex: 1.7; min-width: 0; }
+.peka-row .prem-btn { flex: 1; min-width: 0; }
+.prem-btn small {
+  display: block; font-size: 9px; font-weight: normal; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.prem-btn.picked { /* プレミアを選択中 (ランダム抽選以外) */
+  background: linear-gradient(180deg, #b47cff, #6a2fc2); color: #fff; border-color: #d6b8ff;
+  box-shadow: 0 0 10px rgba(180,124,255,.55);
+}
+.prem-row {
+  display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; margin-bottom: 6px;
+  border: 1px solid #3c3c46; border-radius: 9px; background: #1d1d24; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.prem-row.sel { border-color: var(--gold); background: #2a2516; }
+.prem-row input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #ffb62e; cursor: pointer; }
+.prem-row .p-name { display: block; font-size: 13px; font-weight: bold; color: #eee; }
+.prem-row.sel .p-name { color: var(--gold); }
+.prem-row .p-desc { display: block; font-size: 10px; color: #99a; margin-top: 2px; line-height: 1.5; }
+
+.io-btns { display: flex; gap: 8px; }
+.io-btns .gold-btn { flex: 1; margin: 0; }
+.io-btns .gold-btn small { display: block; font-size: 9px; font-weight: normal; margin-top: 2px; }
+
+/* 777ver: レインボーフェードアウト */
+#gogoLamp.x-fade #gogoImgOn, #gogoLamp.x-fade #gogoImgRainbow { transition: opacity 2.5s linear; opacity: 0; }
+
+/* 台設定: スタートG数編集 */
+.startg-row { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+.startg-row > span { flex: 1; font-size: 12px; color: #ddd; font-weight: bold; }
+.startg-row small { display: block; font-size: 9px; color: #99a; font-weight: normal; }
+.startg-row input {
+  width: 70px; padding: 6px 8px; text-align: right;
+  background: #0d0d11; color: var(--seg-green); border: 1px solid #444; border-radius: 6px;
+  font-family: "Courier New", monospace; font-size: 13px; font-weight: bold;
+}
+.startg-row button {
+  padding: 7px 12px; border-radius: 6px; font-size: 12px; font-weight: bold;
+  background: linear-gradient(180deg, #4a4a55, #2a2a32); color: #fff; border: 1px solid #666;
+}
+
+/* 777ver: スタートG数のゆっくり点滅 (フェード) */
+@keyframes xBlink { 0%, 100% { opacity: 1; } 50% { opacity: .12; } }
+.x-blink { animation: xBlink 1.6s ease-in-out infinite; }
+
+/* 777ver: 疑似リプレイ中の暗転 (中段リール帯だけくり抜き) */
+#xDimOverlay { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
+#xDimOverlay[hidden] { display: none; }
+#xDimHole { position: fixed; box-shadow: 0 0 0 200vmax rgba(0,0,0,.75); border-radius: 4px; }
+
+/* 777ver: BIG CHANCEバナー虹色 (背景も文字もまとめて色相回転) */
+@keyframes bannerRainbow { from { filter: hue-rotate(0deg) brightness(1.15); } to { filter: hue-rotate(360deg) brightness(1.15); } }
+#topBanner.x-rainbow { animation: bannerRainbow 1.4s linear infinite; }
+
+/* シークレット曲解放のお知らせグロー (黄色ブラー) */
+@keyframes glowY {
+  0%, 100% { box-shadow: 0 0 6px 2px rgba(245,197,66,.55); }
+  50%      { box-shadow: 0 0 16px 5px rgba(245,197,66,.95); }
+}
+.glow-y { animation: glowY 1.2s ease-in-out infinite; border-color: var(--gold) !important; }
+
+/* シークレット曲の解放演出 (???が輝きながら曲名に変わる) */
+@keyframes srReveal {
+  0%   { filter: brightness(1); box-shadow: none; }
+  35%  { filter: brightness(2.2); box-shadow: 0 0 18px 6px rgba(245,197,66,.95); transform: scale(1.03); }
+  70%  { filter: brightness(1.6); box-shadow: 0 0 12px 4px rgba(245,197,66,.7); transform: scale(1.01); }
+  100% { filter: brightness(1); box-shadow: 0 0 8px 2px rgba(245,197,66,.45); transform: scale(1); }
+}
+.sr-track.sr-reveal {
+  animation: srReveal 2.2s ease;
+  border-color: var(--gold); color: var(--gold);
+}
+
+/* グラフ表示レンジ選択 */
+.ds-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.ds-title-row .ds-title { margin-bottom: 0; }
+#graphRange {
+  background: #1d1d24; color: #ddd; border: 1px solid #444; border-radius: 6px;
+  font-size: 11px; font-weight: bold; padding: 3px 6px;
+}
+
+/* ================= データ表示モード ================= */
+body.data-mode { display: flex; justify-content: center; align-items: flex-start; flex-wrap: wrap; gap: 4px; }
+body.data-mode #app { flex: 0 1 440px; margin: 0; }
+#dataSide { flex: 0 1 440px; max-width: 440px; width: 100%; padding: 6px 6px 12px; display: flex; flex-direction: column; gap: 10px; }
+#dataSide[hidden] { display: none; }
+.ds-card {
+  background: #050507; border: 2px solid #2a2a33; border-radius: 10px; padding: 10px 12px;
+}
+.ds-title { font-size: 11px; color: var(--gold); letter-spacing: 2px; font-weight: bold; margin-bottom: 8px; }
+#diffGraph { width: 100%; display: block; }
+.ds-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ds-item {
+  background: #000; border: 1px solid #222; border-radius: 6px; padding: 6px 8px;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.ds-label { font-size: 9px; color: #99a; font-weight: bold; }
+.ds-num {
+  font-family: "DSEG7Modern", "Courier New", monospace; font-weight: bold;
+  font-size: 15px; color: var(--seg-green); text-shadow: 0 0 6px rgba(53,255,110,.7); white-space: nowrap;
+}
+.ds-num.small { font-family: inherit; font-size: 12px; }
+.ds-num.minus { color: var(--seg-red); text-shadow: 0 0 6px rgba(255,59,59,.8); }
+
+/* ================= リセットポップアップ ================= */
+.menu-btn.danger-menu { border-color: #7a3a42; color: #ff9a9a; }
+.reset-list { display: flex; flex-direction: column; gap: 10px; }
+.reset-list .danger-btn { width: 100%; text-align: left; padding: 10px 12px; }
+.reset-list .danger-btn small { display: block; font-size: 10px; color: #d8b0b0; font-weight: normal; margin-top: 3px; }
+
+/* ================= 設定判別チャレンジ ================= */
+#chStats {
+  background: #0d0d11; border: 1px solid #333; border-radius: 8px;
+  padding: 8px 10px; margin-bottom: 10px;
+  font-size: 12px; color: var(--seg-green); font-weight: bold; text-align: center;
+  text-shadow: 0 0 5px rgba(53,255,110,.6);
+}
+.ch-label { font-size: 12px; color: #ddd; font-weight: bold; margin-bottom: 6px; }
+#chAnswerBtns { display: flex; gap: 6px; margin-bottom: 10px; }
+.ch-ans-btn {
+  flex: 1; padding: 10px 0; border-radius: 8px;
+  background: linear-gradient(180deg, #3a3a46, #24242c); color: #fff;
+  border: 1px solid #666; font-size: 15px; font-weight: bold;
+}
+.ch-ans-btn:active { filter: brightness(1.35); }
+.ch-quit { width: 100%; }
+.ch-record { font-size: 11px; color: #ffce8a; text-align: center; margin-top: 10px; }
+
+/* ================= サウンドルーム ================= */
+#srPlayer {
+  background: #0d0d11; border: 1px solid #333; border-radius: 10px;
+  padding: 12px; margin-bottom: 12px;
+}
+#srTitle {
+  font-size: 13px; font-weight: bold; color: var(--gold);
+  text-align: center; margin-bottom: 8px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#srSeek { width: 100%; }
+#srTime { display: flex; justify-content: space-between; font-size: 10px; color: #99a; margin: 2px 0 8px; font-family: "Courier New", monospace; }
+#srCtrl { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 6px; }
+.sr-btn {
+  width: 42px; height: 42px; border-radius: 50%;
+  background: linear-gradient(180deg, #3a3a46, #24242c); color: #fff;
+  border: 1px solid #666; font-size: 15px;
+}
+.sr-btn.big { width: 54px; height: 54px; font-size: 20px; }
+.sr-btn:active { filter: brightness(1.35); }
+.sr-btn.on { color: var(--seg-green); border-color: var(--seg-green); box-shadow: 0 0 8px rgba(53,255,110,.4); }
+/* サウンドルーム: 機種タブ */
+#srMachineTabs { display: flex; gap: 6px; margin: 8px 0 4px; }
+.sr-mtab {
+  flex: 1; padding: 7px 4px; border-radius: 8px; border: 1px solid #55555f;
+  background: linear-gradient(180deg, #33333e, #202028); color: #aaa;
+  font-size: 11px; font-weight: bold; letter-spacing: .5px; cursor: pointer;
+}
+.sr-mtab.on { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+#srList { display: flex; flex-direction: column; gap: 4px; max-height: 38vh; overflow-y: auto; }
+.sr-group { font-size: 10px; color: #ffce8a; font-weight: bold; letter-spacing: 1px; margin: 6px 2px 2px; }
+.sr-track {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 8px; text-align: left;
+  background: linear-gradient(180deg, #2b2b34, #1d1d24); color: #ddd;
+  border: 1px solid #444; font-size: 12px; font-weight: bold;
+}
+.sr-track:active { filter: brightness(1.3); }
+.sr-track.playing { color: var(--seg-green); border-color: var(--seg-green); }
+.sr-track .sr-icon { font-size: 11px; color: #888; }
+.sr-track.playing .sr-icon { color: var(--seg-green); }
+
+/* ================= ミッション ================= */
+#msList { display: flex; flex-direction: column; gap: 5px; max-height: 58vh; overflow-y: auto; }
+
+/* ===== ボーナス履歴一覧 ===== */
+#blList { display: flex; flex-direction: column; gap: 3px; max-height: 58vh; overflow-y: auto; }
+.bl-row {
+  display: grid; grid-template-columns: 1fr 1.2fr 1fr; align-items: center;
+  gap: 6px; padding: 7px 10px; border-radius: 6px;
+  background: #1b1b22; border: 1px solid #33333c;
+}
+.bl-row:nth-child(odd) { background: #16161c; }
+.bl-head {
+  background: #2a2a33; border-color: #44444f; position: sticky; top: 0; z-index: 1;
+  font-size: 11px; color: #9aa3b5; letter-spacing: 1px;
+}
+.bl-no { font-size: 13px; color: #cfd6e4; font-weight: bold; }
+.bl-st { text-align: center; }
+.bl-g { text-align: right; font-size: 15px; font-weight: bold; color: #7dff9a; font-family: "DSEG7Modern", "Courier New", monospace; }
+.bl-head .bl-no, .bl-head .bl-g { font-size: 11px; color: #9aa3b5; font-weight: normal; font-family: inherit; }
+/* ステータスタグ (BB=赤 / RB=オレンジ) */
+.bl-tag {
+  display: inline-block; min-width: 46px; padding: 3px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: bold; letter-spacing: 1px; color: #fff; text-align: center;
+}
+.bl-tag.bb { background: linear-gradient(180deg, #ff4d6d, #e01e42); box-shadow: 0 0 6px rgba(255,77,109,.45); }
+.bl-tag.rb { background: linear-gradient(180deg, #ffa93a, #f07c10); box-shadow: 0 0 6px rgba(255,169,58,.45); }
+.ms-cat { font-size: 10px; color: #ffce8a; font-weight: bold; letter-spacing: 1px; margin: 8px 2px 2px; }
+.ms-row {
+  background: linear-gradient(180deg, #2b2b34, #1d1d24);
+  border: 1px solid #444; border-radius: 8px; padding: 8px 10px;
+}
+.ms-row.done { border-color: var(--gold); background: linear-gradient(180deg, #33301f, #221f14); }
+.ms-name { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-weight: bold; color: #ddd; margin-bottom: 5px; }
+.ms-row.done .ms-name { color: var(--gold); }
+.ms-check { font-size: 12px; color: var(--gold); white-space: nowrap; }
+.ms-bar { height: 6px; background: #0d0d11; border-radius: 3px; overflow: hidden; }
+.ms-fill { height: 100%; background: linear-gradient(90deg, #2e8f4e, var(--seg-green)); border-radius: 3px; }
+.ms-row.done .ms-fill { background: linear-gradient(90deg, #b8912e, var(--gold)); }
+.ms-prog { font-size: 10px; color: #99a; text-align: right; margin-top: 3px; font-family: "Courier New", monospace; }
+
+/* ミッションクリア通知トースト */
+#missionToast {
+  position: fixed; top: 14px; right: 14px; z-index: 80;
+  display: flex; align-items: center; gap: 10px;
+  background: linear-gradient(180deg, #33301f, #1d1a10);
+  border: 2px solid var(--gold); border-radius: 12px;
+  padding: 10px 16px; max-width: 78vw;
+  box-shadow: 0 4px 18px rgba(0,0,0,.6), 0 0 12px rgba(245,197,66,.35);
+  transform: translateX(120%); opacity: 0;
+  transition: transform .45s cubic-bezier(.2,.9,.3,1.1), opacity .45s;
+  pointer-events: none;
+}
+#missionToast.show { transform: translateX(0); opacity: 1; }
+#missionToast[hidden] { display: none; }
+.mt-icon { font-size: 22px; }
+.mt-body { display: flex; flex-direction: column; }
+.mt-body b { font-size: 11px; color: var(--gold); letter-spacing: 1px; }
+.mt-body span { font-size: 12px; color: #eee; font-weight: bold; }
+
+
+/* ================= 小役一覧オーバーレイ ================= */
+#payOverlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 60; /* メニューモーダル(50)より上 */
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+#payOverlay[hidden] { display: none; }
+#payModal {
+  width: 100%; max-width: 320px; max-height: 90vh; overflow-y: auto;
+  background: linear-gradient(180deg, #24242c, #15151a);
+  border: 2px solid #55555f; border-radius: 14px; padding: 16px;
+}
+#payModal h2 { text-align: center; font-size: 16px; letter-spacing: 4px; color: var(--gold); margin-bottom: 10px; }
+#payTable { width: 100%; border-collapse: collapse; }
+#payTable td {
+  border-bottom: 1px solid #33333c; padding: 7px 4px;
+  font-size: 13px; color: #eee; vertical-align: middle;
+}
+#payTable tr:last-child td { border-bottom: none; }
+#payTable .pt-sym { width: 46%; text-align: center; font-size: 15px; letter-spacing: 2px; white-space: nowrap; }
+/* 小役画像 (Guide/*.png 背景透過)。元画像のサイズに依らず同じ箱に収める */
+.pt-imgs { display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
+.pt-imgs img { width: 38px; height: 26px; object-fit: contain; display: block; pointer-events: none; -webkit-user-select: none; user-select: none; }
+.pt-cherry { gap: 6px; }
+.pn-img { width: 22px; height: 15px; object-fit: contain; vertical-align: -3px; margin: 0 1px; }
+#payTable b { color: #fff; }
+#payTable small { display: block; font-size: 10px; color: #ffce8a; margin-top: 2px; }
+.pt7 { color: var(--seg-red); font-weight: bold; font-size: 15px; text-shadow: 0 0 5px rgba(255,59,59,.7); }
+.ptbar { color: #ddd; font-size: 12px; text-shadow: none; }
+.pay-note { font-size: 10px; color: #99a; text-align: center; margin-top: 8px; }
+#btnClosePay {
+  display: block; width: 100%; margin-top: 12px; padding: 9px;
+  background: linear-gradient(180deg, #4a4a55, #2a2a32); color: #fff;
+  border: 1px solid #666; border-radius: 8px; font-size: 13px; font-weight: bold;
+}
+
+/* ================= 機種選択 ================= */
+.menu-btn.model-menu { border-color: #ee3f8c; }
+#modelBtns { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+#modelBtns .model-btn { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+#modelBtns .model-btn small { font-size: 10px; color: var(--gold); font-weight: bold; letter-spacing: 1px; }
+#modelBtns .model-btn.current { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; cursor: default; }
+.model-note { font-size: 10px; color: #9aa3b5; text-align: center; margin-bottom: 10px; line-height: 1.5; }
+
+/* ================= ヘルプ ================= */
+#helpBtns { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+#helpBtns .menu-btn { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+#helpBtns .menu-btn small { font-size: 10px; color: #9aa3b5; font-weight: normal; letter-spacing: 0; }
+/* リール配列 (縦長画像のためモーダル内でスクロール) */
+#reelGuideModal { max-width: 360px; display: flex; flex-direction: column; }
+.rg-head {
+  display: grid; grid-template-columns: repeat(3, 1fr); text-align: center;
+  font-size: 12px; font-weight: bold; color: var(--gold); letter-spacing: 2px;
+  padding: 4px 0; border-bottom: 1px solid #33333c; margin-bottom: 6px;
+}
+.rg-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: #f7f7f7; border-radius: 8px; padding: 4px;
+}
+#reelGuideImg { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; }
+
+/* ================= レスポンシブ / その他 ================= */
+@media (min-width: 480px) {
+  body { padding-top: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #gogoLamp.lit img, #topBanner.bonus-flash, #msgBar.big { animation: none; }
+}

@@ -1,0 +1,41 @@
+<!DOCTYPE html><meta charset=utf-8><link rel=stylesheet href="node_modules/@fontsource/dela-gothic-one/index.css"><link rel=stylesheet href="node_modules/@fontsource/racing-sans-one/index.css"><link rel=stylesheet href="node_modules/@fontsource/bungee/index.css"><link rel=stylesheet href="node_modules/@fontsource/lilita-one/index.css"><link rel=stylesheet href="node_modules/@fontsource/mochiy-pop-one/index.css"><link rel=stylesheet href="node_modules/@fontsource/oswald/700.css">
+<style>*{margin:0;box-sizing:border-box}@font-face{font-family:DSEG;src:url(jug/font/DSEG7Modern-Bold.ttf)}
+body{width:1024px;height:1536px;position:relative;overflow:hidden;background:#000;font-family:'Dela Gothic One'}
+.p{position:absolute;left:0;width:1024px;overflow:hidden}
+#a{top:0;height:400px}#b{top:400px;height:560px}#c{top:960px;height:576px}
+canvas{position:absolute;inset:0}
+.logo{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;line-height:1}
+.ol{paint-order:stroke;-webkit-text-stroke:22px var(--st)}
+.win{position:absolute;left:206px;top:36px;width:612px;height:300px;background:#050505;border-radius:14px;box-shadow:0 0 0 6px #d9dbe0,0 0 0 12px #3a3d45,0 0 0 16px var(--gold)}
+.lp{position:absolute;width:120px;height:52px;border-radius:9px;color:#fff;font:700 27px Oswald;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 14px #000a,0 0 0 3px #0008}
+.bt{position:absolute;left:92px;width:58px;height:58px;border-radius:50%;font:700 32px Oswald;display:flex;align-items:center;justify-content:center;background:radial-gradient(#ffe27a,#b57a00);color:#3a2400;box-shadow:0 0 0 4px #0009}
+.seg{position:absolute;top:392px;width:128px;height:66px;background:#120203;border-radius:8px;border:3px solid #333;font:44px DSEG;color:#ff3040;text-shadow:0 0 12px #f22;display:flex;align-items:center;justify-content:flex-end;padding-right:10px}
+.sl{position:absolute;top:464px;width:128px;text-align:center;font:700 22px Oswald;color:#ffe9b0;letter-spacing:1px}
+.sym{position:absolute;mix-blend-mode:multiply}
+.chip{position:absolute;border-radius:50%;background:#fff;box-shadow:0 0 0 8px var(--gold),0 0 40px #fff9,0 14px 26px #0008;overflow:hidden;display:flex;align-items:center;justify-content:center}.chip img{width:165%;filter:brightness(1.05)}
+</style><body><div class=p id=a><canvas width=1024 height=400></canvas></div><div class=p id=b><canvas width=1024 height=560></canvas></div><div class=p id=c><canvas width=1024 height=576></canvas></div>
+<script>
+const T={aime:{c:['#ff3b30','#c30018','#5a0010'],st:'#7a0010',gold:'#ffcf4a',n1:'ネオアイム',n2:'ジャグラーEX',en:'NEO I’M JUGGLER EX',cat:'光れば、大チャンス。',dir:'ImJ',a2:'#fff3b0'},
+gogo:{c:['#ff7ac0','#e0187f','#6d0040'],st:'#8a0050',gold:'#ffe27a',n1:'ゴーゴー',n2:'ジャグラー3',en:'GO GO JUGGLER 3',cat:'今日も、ゴーゴー！',dir:'GoJ',a2:'#fff'},
+funky2:{c:['#5b5f72','#1c1d28','#050508'],st:'#000',gold:'#ff9a2a',n1:'ファンキー',n2:'ジャグラー2',en:'FUNKY JUGGLER 2',cat:'FEEL THE FUNK!',dir:'FunJ',a2:'#ffb45a'},
+god:{c:['#fff0a0','#e8a800','#6b4300'],st:'#4a2c00',gold:'#fff6c8',n1:'ゴッド',n2:'ジャグラーEX',en:'GOD JUGGLER EX',cat:'神ノ領域ヘ',dir:'GODJ',a2:'#fff'}}[location.hash.slice(1)];
+const id=location.hash.slice(1),R=document.documentElement.style;R.setProperty('--st',T.st);R.setProperty('--gold',T.gold);
+let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+function bg(cv,cx,cy,rays,k){const g=cv.getContext('2d'),W=cv.width,H=cv.height,gr=g.createRadialGradient(cx,cy,20,cx,cy,Math.hypot(W,H)*.72);gr.addColorStop(0,T.c[0]);gr.addColorStop(.5,T.c[1]);gr.addColorStop(1,T.c[2]);g.fillStyle=gr;g.fillRect(0,0,W,H);
+ g.globalCompositeOperation='screen';for(let i=0;i<rays;i++){const a=i/rays*Math.PI*2,w=Math.PI/rays*.95;g.fillStyle=`rgba(255,255,255,${.10*k})`;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a-w/2)*1500,cy+Math.sin(a-w/2)*1500);g.lineTo(cx+Math.cos(a+w/2)*1500,cy+Math.sin(a+w/2)*1500);g.fill()}
+ for(let i=0;i<70;i++){const x=rnd()*W,y=rnd()*H,r=2+rnd()*9;const q=g.createRadialGradient(x,y,0,x,y,r*4);q.addColorStop(0,`rgba(255,250,220,${.7*k})`);q.addColorStop(.2,`rgba(255,220,140,${.35*k})`);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(x-r*4,y-r*4,r*8,r*8)}g.globalCompositeOperation='source-over'}
+function star(g,x,y,r,rot,f,s){g.save();g.translate(x,y);g.rotate(rot);g.beginPath();for(let i=0;i<10;i++){const q=i%2?r*.45:r,a=i/10*Math.PI*2-Math.PI/2;g[i?'lineTo':'moveTo'](Math.cos(a)*q,Math.sin(a)*q)}g.closePath();g.lineWidth=r*.2;g.strokeStyle=s;g.lineJoin='round';g.stroke();const gr=g.createLinearGradient(0,-r,0,r);gr.addColorStop(0,'#fff');gr.addColorStop(.5,f);gr.addColorStop(1,s);g.fillStyle=gr;g.fill();g.restore()}
+const [ca,cb,cc]=document.querySelectorAll('canvas');
+bg(ca,512,230,36,1);bg(cb,512,200,0,.35);bg(cc,512,300,40,1);
+let g=ca.getContext('2d');for(let i=0;i<9;i++){const s=i%2?1:-1;star(g,512+s*(330+rnd()*150),50+rnd()*310,18+rnd()*34,rnd()*6,T.gold,T.st)}
+/* 紙吹雪 */ for(const [q,h] of [[g,400],[cc.getContext('2d'),576]])for(let i=0;i<60;i++){q.save();q.translate(rnd()*1024,rnd()*h);q.rotate(rnd()*6);q.fillStyle=['#ffd84a','#fff','#59c8ff','#ff6ab8','#7ef07a'][i%5];q.globalAlpha=.75;q.fillRect(-7,-4,14,8);q.restore()}
+const A=document.getElementById('a'),B=document.getElementById('b'),C=document.getElementById('c');
+const fill=`background:linear-gradient(#fff 12%,${T.a2} 42%,${T.gold} 60%,#fff 92%);-webkit-background-clip:text;color:transparent`;
+const logo=(t,y,s)=>`<div class="logo ol" style="top:${y}px;font-size:${s}px;color:var(--st);filter:drop-shadow(0 8px 0 #0006)">${t}</div><div class=logo style="top:${y}px;font-size:${s}px;${fill}">${t}</div>`;
+A.insertAdjacentHTML('beforeend',`<div class=logo style="top:26px;font:400 40px 'Racing Sans One';color:#fff;letter-spacing:9px;text-shadow:0 3px 0 #0008">${T.en}</div>`+logo(T.n1,84,id=='funky2'?146:id=='god'?160:146)+logo(T.n2,238,126));
+const G=[[150,'Start','#b8202c'],[222,'Replay','#1d50c8'],[294,'Wait','#128a43']];
+B.insertAdjacentHTML('beforeend','<div class=win></div>'+[3,2,1].map((n,i)=>`<div class=bt style="top:${64+i*92}px">${n}</div>`).join('')+G.map((q,i)=>`<div class=lp style="left:866px;top:${44+i*66}px;background:${q[2]}">${q[1]}</div>`).join('')+`<div class=lp style="left:866px;top:242px;height:84px;background:#c9ccd6;color:#222;text-align:center;line-height:1.05">Insert<br>Medals</div>`+[['CREDIT','50',380],['COUNT','---',540],['PAY OUT','0',700]].map(q=>`<div class=seg style="left:${q[2]}px">${q[1]}</div><div class=sl style="left:${q[2]}px">${q[0]}</div>`).join('')+`<div style="position:absolute;left:0;right:0;bottom:0;height:44px;background:linear-gradient(#3a3d46,#0b0c10)"></div>`);
+const im=(f,x,y,r)=>`<div class=chip style="left:${x-r}px;top:${y-r}px;width:${2*r}px;height:${2*r}px"><img src="jug/${T.dir}/Reel/${f}.png"></div>`;
+C.insertAdjacentHTML('beforeend',im('Grape',150,150,96)+im('Bell',874,150,96)+im("Cherry",110,410,70)+im("Replay",914,410,70)+im("7",512,210,150).replace("<img","<img style=width:112%")+logo(T.cat,418,T.cat.length>9?78:96));
+document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>0)))).then(()=>setTimeout(()=>document.title='ok',300));
+</script>

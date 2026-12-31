@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>パチライフ ～ホール クロード～</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="3Dのパチンコホール「クロード」を歩き回って、台を選び、設定を見抜いて稼ぐパチンコ屋シミュレーター。">
+<meta name="theme-color" content="#0c0706">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="パチライフ">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="icon" href="./icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body data-mode="boot">
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="pad"></div>
+
+<!-- 店内の表示 -->
+<header id="hud">
+  <div class="day"><small id="hDay"></small><b id="hTime"></b></div>
+  <div class="chips">
+    <span class="chip cash"><small>財布</small><b id="hCash">0</b>円</span>
+    <span class="chip"><small>メダル</small><b id="hMedal">0</b>枚</span>
+    <span class="chip"><small>4円玉</small><b id="hB4">0</b>玉</span>
+    <span class="chip"><small>1円玉</small><b id="hB1">0</b>玉</span>
+    <span class="chip prize"><small>特殊景品</small><b id="hPrize">0</b>円</span>
+  </div>
+  <button id="hMenu" aria-label="メニュー">≡</button>
+</header>
+<div id="prompt"><div class="pt" id="pT"></div><div class="pd" id="pD"></div><div class="pb"><button id="pB" class="sec">データ</button><button id="pA" class="pri">座る</button></div></div>
+<div id="stick"><i></i></div>
+<div id="cross"></div>
+
+<!-- 台に座っている時 -->
+<iframe id="machine" title="遊技台" allow="autoplay"></iframe>
+<nav id="seatbar"><div id="seatName"></div><div class="si"><b id="sTime"></b><b id="sCash"></b></div><button id="btnAuto">オート</button><button id="btnSData">データ</button><button id="btnLeave" class="pri">席を立つ</button></nav>
+
+<!-- タイトル -->
+<main id="title">
+  <div class="tl">
+    <p class="en">PACHINKO &amp; SLOT LIFE</p>
+    <h1>パチライフ</h1>
+    <p class="sb">～ホール クロード～</p>
+  </div>
+  <div class="tm">
+    <button id="btnStart" class="go"><span>はじめる</span></button>
+    <p id="tSub"></p>
+    <nav><button id="tHow">遊び方</button><button id="tSet">設定</button><button id="tNews">更新履歴</button></nav>
+    <button id="btnUpd">新しいバージョンに更新</button>
+  </div>
+  <footer>
+    <p>made by hiro/ヒロ　<a href="https://github.com/h1ro223" target="_blank" rel="noopener">github.com/h1ro223</a>　<span id="tVer"></span></p>
+    <p class="nt">※このゲームは非公式のファンメイド作品です。株式会社北電子とは関係ありません。ジャグラー・JUGGLERは株式会社北電子の登録商標です。ゲーム内のお金は架空で、本物のお金は一切かかりません。</p>
+  </footer>
+</main>
+
+<!-- 1日のすごし方 -->
+<main id="home">
+  <div class="hd"><div><small id="oDay"></small><b id="oDate"></b></div><time id="oTime"></time><button id="bMenu" aria-label="メニュー">≡</button></div>
+  <div class="mny"><small>所持金</small><b id="oCash">0</b><span>円</span><p id="oStock"></p></div>
+  <div id="oEv"></div>
+  <div class="acts">
+    <button id="bHall" class="a1"><i>🎰</i><b>クロードへ行く</b><small></small></button>
+    <button id="bJob" class="a2"><i>🥩</i><b>精肉店でバイト</b><small></small></button>
+    <button id="bSleep" class="a3"><i>🌙</i><b>寝る</b><small>次の日の朝へ</small></button>
+  </div>
+</main>
+
+<!-- 精肉店 -->
+<section id="job">
+  <canvas id="jobCv"></canvas>
+  <div class="jt"><span>残り <b id="jobTime">80</b>秒</span><span>ボーナス <b id="jobPay">0</b>円</span></div>
+  <div id="order"></div><div id="jobMsg"></div>
+  <div class="jc"><div id="meats"></div><div class="jb"><button id="jbBack">戻す</button><button id="jbSmall">少しだけ</button><button id="jbWrap" class="pri">包む</button></div></div>
+</section>
+
+<div id="modal"><div class="win"><h2 id="mT"></h2><button id="mX" aria-label="閉じる">×</button><div id="mB" class="scr"></div><div id="mF"></div></div></div>
+<div id="tip"><p></p><small>タップで閉じる</small></div>
+<div id="toast" role="status"></div>
+<div id="fade"></div>
+<div id="loading"><h1>パチライフ</h1><div class="bar"><i id="ldB"></i></div><p id="ldM">読み込み中</p><button id="ldR" style="display:none">もう一度読み込む</button></div>
+<script type="module" src="./script.js"></script>
+</body>
+</html>
