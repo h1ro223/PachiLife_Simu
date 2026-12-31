@@ -25,4 +25,4 @@
 
 - Three.js r170（店内）／ r159（龍哮）… CDNから読み込み
 - 人の形：MakeHuman の素体（CC0）
-- フォント：Dela Gothic One・Oswald・DSEG7（いずれも SIL OFL 1.1）
+- フォント：Dela Gothic One・Oswald・DSEG7（いずれも SIL OFL 1.1）　
