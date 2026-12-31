@@ -10,6 +10,7 @@
   const CORE = new Set(['BB', 'BB_A', 'BB_B', 'RB', 'BBFINISH', 'BBHIT1', 'BBHIT2']);
   const lateLoad = [];
   audio.init = function () {
+    delete SE_FILES.GRAPE14X;                                 // 廃止された音（ファイルが無いので読みに行かない）
     try { for (const k in SE_FILES) this.se[k] = new Audio(SE_FILES[k]); for (const k in BGM_FILES) this.bgm[k] = new Audio(BGM_FILES[k]); } catch (e) { /* 音なしで続行 */ }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     this.seGain = this.ctx.createGain(); this.seGain.connect(this.ctx.destination); this.bgmGain = this.ctx.createGain(); this.bgmGain.connect(this.ctx.destination); this.applyVolumes();
@@ -18,8 +19,10 @@
     for (const k in BGM_FILES) if (assetUsable(k)) { if (CORE.has(k)) load(k, BGM_FILES[k]); else lateLoad.push(() => load(k, BGM_FILES[k])); }
   };
   const flushLate = async () => { while (lateLoad.length) await lateLoad.shift()(); };
-  const _light = lightLamp; lightLamp = function (...a) { const r = _light.apply(this, a); flushLate(); H.lamp(true); return r; };
-  const _unlight = unlightLamp; unlightLamp = function (...a) { H.lamp(false); return _unlight.apply(this, a); };
+  const _light = lightLamp; lightLamp = function (...a) { const r = _light.apply(this, a); flushLate(); return r; };
+  /* 店の「大当り中」は、7が揃ってボーナスが始まってから（ペカっただけでは出さない） */
+  const _sb = startBonus; startBonus = function (...a) { const r = _sb.apply(this, a); H.lamp(true); return r; };
+  const _eb = endBonus; endBonus = function (...a) { H.lamp(false); return _eb.apply(this, a); };
 
   /* ---- お金：店の財布から借りる（1,000円=46枚） ---- */
   rentCoins = function () {
