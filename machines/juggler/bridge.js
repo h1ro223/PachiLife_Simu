@@ -70,12 +70,13 @@
 
   /* 三本線のメニューは、店のメニューにまとめた */
   openModal = function () { H.menu(); };
-  { const v = document.getElementById('btnVolPop'); if (v) for (const t of ['pointerdown', 'click']) v.addEventListener(t, e => { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'click') H.menu(true); }, true); }
+/* ボタンは指を離した時に反応させる（置いた時に開くと、離した時のタップで閉じてしまう） */
+  for (const [id, f] of [['btnMenu', () => H.menu()], ['btnVolPop', () => H.menu(true)], ['btnPayback', () => H.stepAway()]]) { const v = document.getElementById(id); if (v) for (const t of ['pointerdown', 'click']) v.addEventListener(t, e => { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'click') { audio.ensure(); f(); } }, true); }
   document.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat) { const o = [...document.querySelectorAll('.sub-overlay')].reverse().find(q => !q.hidden); if (o) o.click(); else H.menu(); } });
 
   const ready = () => {
     document.querySelector('.dp-unit').textContent = info.id + '番台'; document.querySelector('.dp-name').textContent = MACHINE.name;
-    document.getElementById('btnRent').innerHTML = '貸出<small>1000円 46枚</small>'; document.getElementById('btnPayback').innerHTML = '席を立つ';
+    document.getElementById('btnRent').innerHTML = '貸出<small>1000円 46枚</small>'; document.getElementById('btnPayback').innerHTML = '一時離席';
     const w = document.querySelectorAll('.wallet-item'); w[1].querySelector('.w-label').textContent = 'この台の投資';
     if (w[2]) w[2].querySelector('.w-label').textContent = '財布'; if (w[3]) w[3].style.display = 'none';
     /* 元の画面更新が同じ欄に「回収 0」を書いて点滅していたので、書き先を分ける */
@@ -89,6 +90,7 @@
   };
   const _pay = updateUI; updateUI = function () { _pay(); const b = document.getElementById('btnPayback'); if (b) { const ng = !BR.canLeave().ok; b.disabled = false; b.classList.toggle('disabled', ng); } };
 
+  let off = false;   // 一時離席中
   const BR = {
     kind: 'slot',
     get state() { return state; },
@@ -98,6 +100,9 @@
       if (state.betLock || state.payoutLock || state.xLock || state.freezeLock) return { ok: false, why: '払い出しが終わるまで待ってね' };
       return { ok: true, warn: state.lampLit ? 'GOGO!CHANCEが光っています。本当に席を立つ？' : (MACHINE.godZone && state.szNext > 0 ? '何か起きそうな気がする…。本当に席を立つ？' : '') };
     },
+    /* 一時離席：この台はこのまま止めておく。持ちメダルだけ持って歩き、BETとCREDITは台に残す */
+    away() { setAutoMode(false); saveGame(); off = true; try { audio.stopSELoop(); audio.ctx && audio.ctx.suspend(); } catch (e) { /* 無視 */ } return { mochi: state.mochi, rest: state.credit + (state.replayPending ? 0 : state.bet) }; },
+    back(n, end) { /* end: 席に戻らずに台を手放す時（音は鳴らさない） */ off = false; state.mochi = n; if (end) return; this.pause(false); this.resume(); saveGame(); updateUI(); refit(); setTimeout(refit, 60); },
     /* 席を立つ：BETとCREDITも全部、持ちメダルへ戻す */
     leave() { if (keep !== null) { state.bonusCountHold = false; zero(); } setAutoMode(false); if (!state.replayPending && state.bet > 0) { state.mochi += state.bet; state.totalIn -= state.bet; state.bet = 0; } state.mochi += state.credit; state.credit = 0; saveGame(); const m = state.mochi; try { audio.stopBGM(); audio.stopSELoop(); audio.ctx && audio.ctx.close(); } catch (e) { /* 無視 */ } return { stock: m }; },
     auto(n) { if (n) { state.autoTurbo = n > 1; state.autoSpeed = n; if (!state.autoMode) setAutoMode(true); } else setAutoMode(false); syncAutoBtn(); },
@@ -105,9 +110,9 @@
     /* 店の小窓を開いている間は、オートとキー操作を止める（元のメニューと同じ） */
     pause(on) { el.modalOverlay.hidden = !on; },
     /* 店の設定画面から：その場で反映する */
-    apply(p, k, end) { if (k === 'bgmOn') applyBgmToggle(p.bgmOn); else if (k === 'seOn') applySeToggle(p.seOn); else state[k] = p[k]; if (k === 'bgmVol' || k === 'seVol') { audio.applyVolumes(); syncSoundControls(); if (end && k === 'seVol') audio.playSE('BET'); } if (k === 'msgBarOn') { applyMsgBar(); refit(); } if (end) { saveGame(); updateUI(); } },
+    apply(p, k, end) { if (k === 'bgmOn') applyBgmToggle(p.bgmOn); else if (k === 'seOn') applySeToggle(p.seOn); else state[k] = p[k]; if (k === 'bgmVol' || k === 'seVol') { audio.applyVolumes(); syncSoundControls(); if (end && k === 'seVol' && !off) audio.playSE('BET'); } if (k === 'msgBarOn') { applyMsgBar(); refit(); } if (end) { saveGame(); updateUI(); } },
     open(id) { audio.ensure(); document.getElementById(id === 'sound' ? 'btnCatSound' : 'btnCatHelp').click(); },
-    resume() { try { audio.ctx && audio.ctx.resume(); } catch (e) { /* 無視 */ } }
+    resume() { if (off) return; try { audio.ctx && audio.ctx.resume(); } catch (e) { /* 無視 */ } }
   };
   window.BR = BR;
   document.addEventListener('DOMContentLoaded', () => setTimeout(ready, 0));
