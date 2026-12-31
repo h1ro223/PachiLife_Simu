@@ -5,7 +5,7 @@
   const R = info.rate === 1 ? { yen: 1, cost: 200, balls: 200 } : { yen: 4, cost: 500, balls: 125 };
   App.yen = R.yen;
   /* 店用の釘：渋い=約12回・普通=約15回・甘い=約18回（1,000円あたり） */
-  const NS = window.RY.NAIL_SETS; NS.sweet.opt = NS.normal.opt; NS.normal.opt = { heso: 11.7, jump: 0.3, yori: 1.2, warpCut: 2 };
+  const NS = window.RY.NAIL_SETS; NS.tight.opt = { heso: 11.3, jump: 0.2, yori: 2.4, warpCut: 4.6 }; NS.normal.opt = { heso: 11.6, jump: 0.3, yori: 1.4, warpCut: 3.2 }; NS.sweet.opt = { heso: 11.9, jump: 0.4, yori: 1.2, warpCut: 1.2 };
   const css = document.createElement('style'); css.textContent = `
     #m-gallery,#mTitle,#mGal,#btnReset,#nails,#specs{display:none!important}
     label.tg:has(#s-autoLend){display:none!important}

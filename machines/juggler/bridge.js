@@ -3,8 +3,11 @@
   'use strict';
   const H = window.HALL, info = H.seatInfo();
   /* ---- 店では使えない機能（設定が見える・当たりを決められる等）を閉じる ---- */
-  consumeSecretCommand = () => { secretBuf = ''; return null; };
-  for (const k of ['forceBonus', 'forceByBtn', 'lampTapArmed']) { delete state[k]; Object.defineProperty(state, k, { get: () => false, set() {}, enumerable: true, configurable: true }); }
+  /* 店のデバッグ機能が有効な時だけ、G→O→G→Oを打ってからレバーでペカる */
+  let dbgForce = false;
+  consumeSecretCommand = () => { const ok = H.debug() && secretBuf.endsWith('gogo'); secretBuf = ''; if (ok) dbgForce = true; return ok ? 'normal' : null; };
+  for (const k of ['forceByBtn', 'lampTapArmed']) { delete state[k]; Object.defineProperty(state, k, { get: () => false, set() {}, enumerable: true, configurable: true }); }
+  delete state.forceBonus; Object.defineProperty(state, 'forceBonus', { get: () => dbgForce, set(v) { if (!v) dbgForce = false; }, enumerable: true, configurable: true });
   state.customProb = null;
   /* ---- 音：よく使う音だけ先に準備し、特別な曲はボーナスが決まってから準備する（メモリ節約） ---- */
   const CORE = new Set(['BB', 'BB_A', 'BB_B', 'RB', 'BBFINISH', 'BBHIT1', 'BBHIT2']);

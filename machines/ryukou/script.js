@@ -172,7 +172,7 @@ const CASE_OUTLINE = [
 ];
 
 /* ステージの断面。真ん中の溝に落ち着けばヘソの真上から落ちる */
-let STG = [2.6, 0];
+let STG = [1.9, 0];
 function stageY(x) {
   const a = Math.abs(x), wall = x > 60 ? 0.075 * (x - 60) * (x - 60) : 0;      // 右端は早めに立ち上げて玉を戻す
   return -68.5 + 0.0043 * x * x + wall + 1.9 * Math.exp(-Math.pow((a - 15) / 6.5, 2)) - STG[0] * Math.exp(-Math.pow((a - 30) / 7, 2)) - STG[1] * Math.exp(-Math.pow(a / 5, 2));
@@ -416,7 +416,7 @@ class BallWorld {
             const pen = R - d; b.x += nx * pen; b.y += ny * pen;
             /* 釘のしなり・微妙な傾きぶんの、ごく小さな向きのばらつき */
             const jit = (rnd() - 0.5) * 0.05, cx = nx - ny * jit, cy = ny + nx * jit, cl = Math.hypot(cx, cy);
-            const imp = this.hit(b, cx / cl, cy / cl, 0.60, 0.16, 0, 0);
+            const imp = this.hit(b, cx / cl, cy / cl, 0.68, 0.16, 0, 0);
             if (imp > 40) { n.vib = Math.min(1, n.vib + imp / 1100); n.vx = -nx; n.vy = -ny; ev.push({ t: 'nail', i: nl[i], v: imp, x: b.x, y: b.y }); }
           }
         }
@@ -495,7 +495,7 @@ class BallWorld {
       if (!b.exited) return;
     }
     if (b.layer === LAYER_STAGE) {
-      b.vx *= 1 - 0.42 * PHYS_DT;
+      b.vx *= 1 - 0.22 * PHYS_DT;
       b.slow = Math.abs(b.vx) < 62 && Math.abs(b.x) < 46 ? (b.slow || 0) + PHYS_DT : 0;
       if (b.slow > 0.16 || b.age - b.stageT > 7) {                                        // 勢いが死んだら手前へ落ちる
         b.layer = LAYER_DROP; b.fromStage = true; b.vx *= 0.35; ev.push({ t: 'stageOut', x: b.x });
@@ -2063,6 +2063,7 @@ class Director {
   fakeSyms() { const a = 1 + rndInt(9); let c = 1 + rndInt(9); while (c === a) c = 1 + rndInt(9); return [a, 1 + rndInt(9), c]; }
   finish(s) {
     const l = this.lcd; if (this.zoneFor === s) this.zoneFor = null; this.zoomView(false); l.reelLayout('normal'); this.pushOff(); this.ledBase(); l.holdVisible = true; this.endSpin();
+    if (this.audio.want === 'reach') this.bgm(this.inZone ? 'zone' : this.baseStage ? 'dawn' : 'moon', 0.6);
     if (this.m.state === 'normal' && !this.m.holds.length && this.inZone && !this.zoneFor) this.zoneOut();
   }
   *zoneIn() { this.inZone = true; const l = this.lcd; this.se('zone'); l.flash(0xc0e0ff, 0.9, 2.2); l.setStage(2, 0.5); l.fxq.material.uniforms.uRain.value = 0.8; this.thunder(-3, 1.2); this.ledBase(); this.bgm('zone', 0.4); this.slam('雷鳴ノ刻', 'purple', 0.40, 0.42, 1.7, { rot: 0.03 }); yield* this.wait(0.35); this.thunder(4, 1); yield* this.wait(1.0); }

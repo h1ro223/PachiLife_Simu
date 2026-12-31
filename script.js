@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const SAVE_KEY = 'pachilife_save_v1';
 
 /* ============================================================
@@ -216,7 +216,7 @@ class Jug {
     this.mk = 0; this.g = this.run(); this.wk = m.occ ? rnd() * 4 : 0; this.mk = this.wk;
   }
   /* 打つ人ごとのテンポ */
-  person() { const r = seeded((this.who + 3) * 71), f = r(); this.p = { bet: lerp(.14, .5, f) + r() * .12, lev: lerp(.34, .75, f), s1: lerp(.02, .5, r() * r()), s2: lerp(.19, .42, r()), rel: .10 + r() * .16, neji: r() < .22 }; }   // neji: 第3停止をネジネジしてペカを楽しむ人
+  person() { const r = seeded((this.who + 3) * 71), f = r(); this.p = { bet: lerp(.14, .5, f) + r() * .12, lev: lerp(.34, .75, f), s1: lerp(.02, .5, r() * r()), s2: lerp(.19, .42, r()), rel: .10 + r() * .16, neji: r() < .22, three: r() < .2 }; }   // neji: 第3停止をネジネジしてペカを楽しむ人
   /* ---------- 時計 ---------- */
   w(s) { this.mk += s; return this.mk; }
   fr() { this.mk = this.c; return this.c + 1e-7; }
@@ -290,16 +290,18 @@ class Jug {
     }
   }
   /* 下皿のメダルを投入口へ */
-  *insert() { const n = 12 + Math.floor(rnd() * 30); this.hand(1, -.115, .040, .070); yield this.w(.45); this.unblink(); const top = this.inB ? 2 : 3; for (let i = 0; i < n && this.cr < 50; i++) { if (this.bet < top) { this.bet++; this.betL = this.bet; if (this.live && !this.free) this.m.diff--; } else this.cr++, this.crS = this.cr; this.se('Bet', .8); this.tr[1] = i % 2 ? .020 : .052; this.tr[2] = i % 2 ? .088 : .056; yield this.w(.085 + rnd() * .03); } this.hand(1, 0, 0, 0); yield this.w(.25); }
+  /* 掛ける枚数：ボーナス中2枚、ペカったら1枚（3枚のままの人もいる） */
+  betN() { return this.inB ? 2 : this.lamp && !this.p.three ? 1 : 3; }
+  *insert() { const n = 12 + Math.floor(rnd() * 30); this.hand(1, -.115, .040, .070); yield this.w(.45); this.unblink(); const top = this.betN(); for (let i = 0; i < n && this.cr < 50; i++) { if (this.bet < top) { this.bet++; this.betL = this.bet; if (this.live && !this.free) this.m.diff--; } else this.cr++, this.crS = this.cr; this.se('Bet', .8); this.tr[1] = i % 2 ? .020 : .052; this.tr[2] = i % 2 ? .088 : .056; yield this.w(.085 + rnd() * .03); } this.hand(1, 0, 0, 0); yield this.w(.25); }
   unblink() { this.bl = 0; this.blF = false; }
   blink(w, roles) { let k = 0; for (const [r, i] of w) if (roles.includes(r)) { if (r === 'CHERRY') k |= 1 << JLINE[i][0]; else for (let c = 0; c < 3; c++) k |= 1 << (c * 3 + JLINE[i][c]); } return k; }
 
   *game() {
-    const m = this.m, T = this.T, p = this.p, n = this.inB ? 2 : 3, j = () => rnd() * .08;
+    const m = this.m, T = this.T, p = this.p, n = this.betN(), j = () => rnd() * .08;
     /* BET */
     if (this.rep) { this.rep = 0; }
     else if (this.bet < n) {
-      this.hand(0, -.045, .030, .118); yield this.w(p.bet + j()); this.tl[1] = -.004; this.unblink(); this.insB = false; this.cr = Math.max(0, this.cr - (n - this.bet)); if (this.live && !this.free) m.diff -= n - this.bet; this.bet = n; for (let i = 0; i < n; i++) this.later(i * .05, () => { this.betL = Math.max(this.betL, i + 1); }); this.se(n === 2 ? 'MaxBet2' : 'MaxBet3'); this.later(.09, () => this.hand(0, 0, .034, .004));
+      this.hand(0, -.045, .030, .118); yield this.w(p.bet + j()); this.tl[1] = -.004; this.unblink(); this.insB = false; this.cr = Math.max(0, this.cr - (n - this.bet)); if (this.live && !this.free) m.diff -= n - this.bet; this.bet = n; for (let i = 0; i < n; i++) this.later(i * .05, () => { this.betL = Math.max(this.betL, i + 1); }); this.se(n === 1 ? 'Bet' : n === 2 ? 'MaxBet2' : 'MaxBet3'); this.later(.09, () => this.hand(0, 0, .034, .004));
     }
     this.insB = true; yield this.w(p.lev + j());
     /* レバー（前のゲームから4.1秒たつまでは「Wait」） */
@@ -348,7 +350,7 @@ class Jug {
       if (this.live && !this.free) m.diff += pay; const total = this.paid + pay, bell = w.some(a => a[0] === 'BELL'), cl = w.some(a => a[0] === 'CLOWN'); let k = gr || bell ? (pay >= 14 ? 'GetGrape14' : 'GetGrape8') : cl ? 'GetClown10' : pay === 2 ? 'GetCherry2' : 0; if (this.inB === 'BB' && gr && JVER[this.ver] && JVER[this.ver][3]) k = JVER[this.ver][3];
       this.later(gw, () => { this.pay = pay; this.mt = 0; this.cr = Math.min(this.k === 'god' ? 99 : 50, this.cr + pay); if (this.inB && !this.god) this.cnt = total; if (k) this.se(k); else { for (let i = 0; i < pay - 1; i++) this.later(i * .1, () => this.se('Get1')); this.later((pay - 1) * .1, () => this.se('Get1Finish')); } }); dur = gw + (k ? D[k] || 1.4 : (pay - 1) * .1 + D.Get1Finish); const lb = this.blink(w, ['GRAPE', 'BELL', 'CLOWN']); if (lb) { const id = this.last; this.later(dur, () => { if (this.last === id && this.bet === 0) { this.bl |= lb; this.blT = 0; } }); }
     }
-    if (rep) { this.rep = 3; this.later(gw, () => { this.se('Replay'); this.later(D.Replay, () => { this.se(this.inB ? 'MaxBet2' : 'MaxBet3'); for (let i = 0; i < 3; i++) this.later(i * .05, () => { if (this.rep || this.bet) this.betL = Math.max(this.betL, i + 1); }); this.bet = this.inB ? 2 : 3; }); }); dur = gw + D.Replay + .25; }
+    if (rep) { const n = this.bet || 3; this.rep = n; this.later(gw, () => { this.se('Replay'); this.later(D.Replay, () => { this.se(n === 1 ? 'Bet' : n === 2 ? 'MaxBet2' : 'MaxBet3'); for (let i = 0; i < n; i++) this.later(i * .05, () => { if (this.rep || this.bet) this.betL = Math.max(this.betL, i + 1); }); this.bet = n; }); }); dur = gw + D.Replay + .25; }
     this.bet = this.betL = 0;
     if (this.inB) { this.paid += pay; if (yield* this.inBonus(dur, pay)) return; }
     yield this.w(dur + .06 + rnd() * .14);
@@ -481,7 +483,7 @@ const RYU = {
   },
   Z: .026
 };
-const NAILO = { opt: { heso: 11.7, jump: .3, yori: 1.2, warpCut: 2 } };
+const NAILO = { opt: { heso: 11.6, jump: .3, yori: 1.4, warpCut: 3.2 } };
 const RCS = ['drop', 'dropT', 'dropV', 'jaw', 'jawT', 'eye', 'headShake', 'power', 'pushMode', 'pushDown', 'rumble', 'rightNavi', 'gateFlash', 'time'];
 class Rig {
   constructor(w) {
@@ -991,7 +993,7 @@ const SND = {
   songs(n) { const u = this.su = [n, ...(this.su || []).filter(x => x !== n)]; while (u.length > 4) { const k = u.pop(); delete this.re.songs[k]; } },
   t: 0,
   update(dt) {
-    const c = this.ctx; if (!c) return; const hall = MODE === 'hall', seat = MODE === 'seat', inside = PLAYER.z < 7.7, now = c.currentTime; const want = (hall ? (inside ? 1 : .30) : seat ? .30 : MODE === 'home' ? .16 : 0) * this.bgv * (S.min < CLOSE ? 1 : .12); this.amb.gain.setTargetAtTime(want, now, .35); this.muf.frequency.setTargetAtTime(hall && inside ? 11000 : seat ? 2200 : 700, now, .3);
+    const c = this.ctx; if (!c) return; const hall = MODE === 'hall', seat = MODE === 'seat', inside = PLAYER.z < 7.7, now = c.currentTime; const want = (hall ? (inside ? 1 : .30) : seat ? .42 : MODE === 'home' ? .16 : 0) * this.bgv * (S.min < CLOSE ? 1 : .12); this.amb.gain.setTargetAtTime(want, now, .35); this.muf.frequency.setTargetAtTime(hall && inside ? 11000 : seat ? 2200 : 700, now, .3);
     /* 目の前の台の音 */ const nw = hall && inside && S.min < CLOSE ? this.bgv * 1.8 : 0; if (nw !== this.nw) { this.nw = nw; this.nb.gain.setTargetAtTime(nw, now, hall ? .12 : .05); } if (c.state === 'running') { this.music(hall && inside); this.hum(); }
     this.t -= dt; if (this.t > 0) return; this.t = .25;
     /* 当たっている台のBGMを、近い順に2台まで */
@@ -1038,6 +1040,9 @@ function bindPlayer() {
   addEventListener('blur', () => { PLAYER.keys = {}; PLAYER.joy = PLAYER.look = null; PLAYER.jx = PLAYER.jy = 0; stick(null); });
   addEventListener('keydown', (e) => { if (e.target && /INPUT|SELECT/.test(e.target.tagName)) return; if (e.code === 'Escape') { if (UI.open) UI.close(); else if (MODE === 'hall') UI.menu(); return; } if (MODE === 'job') { JOB.key(e); return; } if (MODE !== 'hall' || UI.open) return; if (/^(Key[WASD]|Arrow|Shift)/.test(e.code)) { PLAYER.keys[e.code] = true; e.preventDefault(); } if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); FOCUS.act(); } });
   addEventListener('keyup', (e) => { PLAYER.keys[e.code] = false; });
+/* デバッグ機能：メニューを開いた状態で D→E→B→U→G（再読み込みすると無効に戻る） */
+let dbgKeys = '';
+addEventListener('keydown', (e) => { if (!UI.open || $('mT').textContent !== 'メニュー') { dbgKeys = ''; return; } if (e.repeat || e.ctrlKey || e.metaKey || !/^Key[A-Z]$/.test(e.code)) return; dbgKeys = (dbgKeys + e.code[3]).slice(-5); if (dbgKeys === 'DEBUG' && !DEBUG) { DEBUG = true; UI.toast('デバッグ機能を有効にしました'); } });
 }
 /* 画面をタップした場所にある台・窓口を選ぶ */
 function tapAt(px, py) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), WORLD.cam); let best = null, bd = 3.2; const B = new THREE.Box3(), p = new THREE.Vector3(); for (const m of HALL.ms) { B.min.set(m.x - .15, .6, m.z - .3); B.max.set(m.x + .15, 1.9, m.z + .3); if (r.ray.intersectBox(B, p)) { const d = p.distanceTo(r.ray.origin); if (d < bd) { bd = d; best = m; } } } if (best && r.ray.direction.x * best.d < 0) { FOCUS.set({ m: best }); FOCUS.hold = 3; UI.machine(best); } }
@@ -1094,9 +1099,11 @@ const SEAT = {
     m.dirty = true;
   }
 };
+let DEBUG = false;   // デバッグ機能（メニューで D→E→B→U→G）
 /* 台のページから呼ばれる窓口 */
 window.PLHall = {
   cached: async (u) => { if (!ASSETS.cache) return null; const r = await ASSETS.cache.match(u.split('?')[0]); return r || null; },
+  debug: () => DEBUG,
   seatInfo: () => ({ id: SEAT.m.id, type: SEAT.m.type, rate: TYPES[SEAT.m.type].rate || 0 }),
   /* 台のセーブを組み立てて渡す */
   machineLoad(k) {
@@ -1227,7 +1234,7 @@ const UI = {
   log() { const p = S.log.reduce((a, l) => a + l.play, 0), w = S.log.reduce((a, l) => a + l.work, 0), g = [0]; S.log.slice().reverse().forEach(l => g.push(g[g.length - 1] + l.play)); this.modal('収支の記録', `<div class="tiles"><div><small>ホール収支（通算）</small><b class="${p >= 0 ? 'plus' : 'minus'}">${sgn(p)}</b></div><div><small>バイト代（通算）</small><b>${fmt(w)}</b></div><div><small>最高資産</small><b>${fmt(Math.max(S.best, assets()))}</b></div></div><div class="grw">${graphSVG(g, 300, 90)}</div><table><tr><th>日</th><th>ホール</th><th>バイト</th><th>資産</th></tr>${S.log.slice(0, 30).map(l => `<tr><td>${dateStr(l.day)}</td><td class="${l.play >= 0 ? 'plus' : 'minus'}">${sgn(l.play)}</td><td>${l.work ? '+' + fmt(l.work) : '-'}</td><td>${fmt(l.total)}</td></tr>`).join('') || '<tr><td colspan="4">まだ記録がありません</td></tr>'}</table>`, [['とじる', null]]); },
   how() { this.modal('遊び方', `<h4>目的</h4><p>バイトで軍資金を稼いで、ホール「クロード」で良い台を見つけよう。終わりのないエンドレスモードです。</p><h4>1日の流れ</h4><ul class="how"><li>朝10時に開店、22:45に閉店</li><li>バイトは4時間。終わってから店に行ってもOK</li><li>寝ると次の日。台の設定も入れかわります</li></ul><h4>店内の操作</h4><ul class="how"><li><b>スマホ</b>：左側をドラッグで歩く／右側をドラッグで見回す／台をタップでデータ</li><li><b>PC</b>：WASD・矢印で歩く／ドラッグで見回す／Eで決定／Escでメニュー</li></ul><h4>台選びのコツ</h4><ul class="how"><li><b>ジャグラー</b>は設定1〜6。高い設定ほど、とくに<b>REGが軽い</b></li><li><b>龍哮</b>は台ごとに釘がちがう。1,000円で何回まわるかを見よう</li><li>データランプ・台データ端末・過去3日のグラフがヒント</li><li><b>7のつく日・ゾロ目の日</b>は期待できる</li></ul><h4>レート</h4><table><tr><th></th><th>貸出</th><th>交換</th></tr><tr><td>スロット</td><td>1,000円 46枚</td><td>4.7枚=100円</td></tr><tr><td>4円パチンコ</td><td>500円 125玉</td><td>25.5玉=100円</td></tr><tr><td>1円パチンコ</td><td>200円 200玉</td><td>102玉=100円</td></tr></table><h4>換金</h4><p>店内の<b>景品カウンター</b>で特殊景品に換えて、店の外の<b>景品交換所</b>で現金に。</p><p class="sub">ゲーム内のお金はすべて架空のもので、本物のお金は一切かかりません。</p>`, [['とじる', null]]); },
   settings() { const s = S.set; this.modal('設定', `<label class="row">店内の音<input type="range" id="sB" min="0" max="100" value="${s.bgm * 100}"></label><label class="row">効果音<input type="range" id="sS" min="0" max="100" value="${s.se * 100}"></label><label class="row">見回す速さ<input type="range" id="sL" min="40" max="220" value="${s.sens * 100}"></label><label class="row">上下の視点を逆にする<input type="checkbox" id="sI" ${s.invert ? 'checked' : ''}></label><div class="row">画質<span class="seg" id="sQ">${[['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '軽い']].map(q => `<button data-q="${q[0]}" class="${s.quality === q[0] ? 'on' : ''}">${q[1]}</button>`).join('')}</span></div><p class="sub">台の音量は、座った時に台のメニューから変えられます。</p><button class="danger" id="sR">最初からやり直す（データを消す）</button>`, [['とじる', null]]); $('sB').oninput = (e) => { s.bgm = e.target.value / 100; SND.vol(); }; $('sS').oninput = (e) => { s.se = e.target.value / 100; SND.vol(); }; $('sS').onchange = () => SND.beep('ok'); $('sL').oninput = (e) => { s.sens = e.target.value / 100; }; $('sI').onchange = (e) => { s.invert = e.target.checked; }; $('sQ').querySelectorAll('button').forEach(b => { b.onclick = () => { s.quality = b.dataset.q; WORLD.setQuality(); $('sQ').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); store(); }; }); $('sR').onclick = () => { const b = $('sR'); if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'もう一度押すと、全部消えます'; return; } saveLock = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ } location.reload(); }; },
-  news() { this.modal('更新履歴', '<h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
+  news() { this.modal('更新履歴', '<h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
 };
 
 /* ============================================================
