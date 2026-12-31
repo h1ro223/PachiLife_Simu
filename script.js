@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const SAVE_KEY = 'pachilife_save_v1';
 
 /* ============================================================
@@ -73,7 +73,7 @@ const freshSave = () => ({
   set: { bgm: 0.5, se: 0.7, sens: 1, quality: 'auto', invert: false }
 });
 /* 台ごとの設定（店の設定画面にまとめてある） */
-const JSET = { msgBarOn: false, gogo1Bet: false, easyLever: false, autoCredit: false, bgmOn: true, seOn: true, bgmVol: .85, seVol: .7 };
+const JSET = { msgBarOn: false, gogo1Bet: false, easyLever: false, autoCredit: false, bgmOn: true, seOn: true, bgmVol: .85, seVol: .7, autoStopPeka: false };
 const RSET = { bgm: .7, se: .8, zoom: true, senbare: true, reba: true, power: 38, autoLend: false, guide: true, flash: true };
 let S = freshSave();
 function loadSave() {
@@ -1257,7 +1257,8 @@ let DEBUG = false;   // デバッグ機能（メニューで D→E→B→U→G�
 /* 台のページから呼ばれる窓口 */
 window.PLHall = {
   cached: async (u) => { if (!ASSETS.cache) return null; const r = await ASSETS.cache.match(u.split('?')[0]); return r || null; },
-  debug: () => DEBUG, tapFix,
+  debug: () => DEBUG,
+  opt: (k) => Object.assign({}, JSET, S.jug)[k], tapFix,
   /* カメラの穴をよけるための左右の余白（台の画面の中での長さ） */
   inset: () => { const c = getComputedStyle(document.documentElement), v = (k) => parseFloat(c.getPropertyValue(k)) || 0, f = $('machine'), k = f.getBoundingClientRect().width / (f.offsetWidth || 1) || 1; return Math.max(v('--sal'), v('--sar')) / k; },
   seatInfo: () => ({ id: SEAT.m.id, type: SEAT.m.type, rate: TYPES[SEAT.m.type].rate || 0 }),
@@ -1272,7 +1273,7 @@ window.PLHall = {
     if (k === 'ryukou_pachinko_v1') { const R = TYPES[m.type].rate, sk = R === 1 ? 'b1' : 'b4'; SEAT.diff0 = m.diff; SEAT.net0 = 0; SEAT.h0 = 0; return JSON.stringify({ v: 1, spec: 'm319', nail: m.nail, balls: S[sk], invest: 0, fired: 0, paid: 0, spins: m.since, total: m.g, hits: m.bb, rushIn: 0, ltIn: 0, history: [], graph: [0], seenGuide: true, set: Object.assign({}, RSET, S.ryu, { quality: S.set.quality }) }); }
     return undefined;
   },
-  machineStore(k, v) { const m = SEAT.m; if (!m) return; try { const d = JSON.parse(v); if (k.startsWith('imjuggler_ex_6_save_v1')) { S.jug = {}; for (const q in JSET) S.jug[q] = d[q]; m.save = { bonusFlag: d.bonusFlag, lampLit: d.lampLit, rareLamp: d.rareLamp, bbWinG: d.bbWinG, bonusVer: d.bonusVer }; } else if (k === 'ryukou_pachinko_v1') S.ryu = d.set; } catch (e) { /* 壊れた値は捨てる */ } },
+  machineStore(k, v) { const m = SEAT.m; if (!m) return; try { const d = JSON.parse(v); if (k.startsWith('imjuggler_ex_6_save_v1')) { /* 台のセーブに無い項目（店だけの設定）は、今の値を残す */ S.jug = Object.assign({}, S.jug); for (const q in JSET) if (d[q] !== undefined) S.jug[q] = d[q]; m.save = { bonusFlag: d.bonusFlag, lampLit: d.lampLit, rareLamp: d.rareLamp, bbWinG: d.bbWinG, bonusVer: d.bonusVer }; } else if (k === 'ryukou_pachinko_v1') S.ryu = d.set; } catch (e) { /* 壊れた値は捨てる */ } },
   ready(b) { SEAT.br = b; SEAT.ready_ = true; },
   pay(y) { if (S.cash < y) return false; S.cash -= y; UI.hud(); store(); return true; },
   cash: () => S.cash,
@@ -1281,7 +1282,7 @@ window.PLHall = {
   tick(s) { HALL.advance(s / 60); const m = SEAT.m, b = SEAT.br; if (m && b && b.kind === 'pachi') S[stockKey(m.type)] = b.data.balls; UI.hud(); },
   /* ボーナスが始まった時・終わった時（ペカっただけでは呼ばない） */
   lamp(on) { const m = SEAT.m; if (m) m.bonus = on ? { t: 'BB', left: 99 } : null; },
-  askLeave: () => SEAT.ask(), stepAway: () => SEAT.step(), menu: (set) => { if (UI.open) UI.close(); else if (SEAT.m && !SEAT.busy) { SND.unlock(); if (set) UI.settings(); else UI.menu(); } }, toast: (t) => UI.toast(t)
+  askLeave: () => SEAT.ask(), stepAway: () => SEAT.step(), menu: (set) => { if (UI.open) UI.close(); else if (SEAT.m && !SEAT.busy) { SND.unlock(); if (set) UI.settings('vol'); else UI.menu(); } }, toast: (t) => UI.toast(t)
 };
 
 /* ============================================================
@@ -1404,21 +1405,23 @@ const UI = {
   log() { const p = S.log.reduce((a, l) => a + l.play, 0), w = S.log.reduce((a, l) => a + l.work, 0), g = [0]; S.log.slice().reverse().forEach(l => g.push(g[g.length - 1] + l.play)); this.modal('収支の記録', `<div class="tiles"><div><small>ホール収支（通算）</small><b class="${p >= 0 ? 'plus' : 'minus'}">${sgn(p)}</b></div><div><small>バイト代（通算）</small><b>${fmt(w)}</b></div><div><small>最高資産</small><b>${fmt(Math.max(S.best, assets()))}</b></div></div><div class="grw">${graphSVG(g, 300, 90)}</div><table><tr><th>日</th><th>ホール</th><th>バイト</th><th>資産</th></tr>${S.log.slice(0, 30).map(l => `<tr><td>${dateStr(l.day)}</td><td class="${l.play >= 0 ? 'plus' : 'minus'}">${sgn(l.play)}</td><td>${l.work ? '+' + fmt(l.work) : '-'}</td><td>${fmt(l.total)}</td></tr>`).join('') || '<tr><td colspan="4">まだ記録がありません</td></tr>'}</table>`, [['とじる', null]]); },
   how() { this.modal('遊び方', `<h4>目的</h4><p>バイトで軍資金を稼いで、ホール「クロード」で良い台を見つけよう。終わりのないエンドレスモードです。</p><h4>1日の流れ</h4><ul class="how"><li>朝10時に開店、22:45に閉店</li><li>バイトは4時間。終わってから店に行ってもOK</li><li>寝ると次の日。台の設定も入れかわります</li></ul><h4>店内の操作</h4><ul class="how"><li><b>スマホ</b>：左側をドラッグで歩く／右側をドラッグで見回す／台をタップでデータ</li><li><b>PC</b>：WASD・矢印で歩く／ドラッグで見回す／Eで決定／Escでメニュー</li></ul><h4>台選びのコツ</h4><ul class="how"><li><b>ジャグラー</b>は設定1〜6。高い設定ほど、とくに<b>REGが軽い</b></li><li><b>龍哮</b>は台ごとに釘がちがう。1,000円で何回まわるかを見よう</li><li>データランプ・台データ端末・過去3日のグラフがヒント</li><li><b>7のつく日・ゾロ目の日</b>は期待できる</li></ul><h4>レート</h4><table><tr><th></th><th>貸出</th><th>交換</th></tr><tr><td>スロット</td><td>1,000円 46枚</td><td>4.7枚=100円</td></tr><tr><td>4円パチンコ</td><td>500円 125玉</td><td>25.5玉=100円</td></tr><tr><td>1円パチンコ</td><td>200円 200玉</td><td>102玉=100円</td></tr></table><h4>換金</h4><p>店内の<b>景品カウンター</b>で特殊景品に換えて、店の外の<b>景品交換所</b>で現金に。</p><p class="sub">ゲーム内のお金はすべて架空のもので、本物のお金は一切かかりません。</p>`, [['とじる', null]]); },
   /* ---- 設定：店・ジャグラー・龍哮をひとつにまとめた画面 ---- */
-  settings() {
+  /* only: 'vol' はジャグラーの音量だけ（台の♪ボタン） */
+  settings(only) {
     const s = S.set, J = S.jug = Object.assign({}, JSET, S.jug), Y = S.ryu = Object.assign({}, RSET, S.ryu), kind = SEAT.br && !SEAT.away ? SEAT.br.kind : '';
     const rg = (o, k, t, a, b) => `<label class="row">${t}<input type="range" data-o="${o}" data-k="${k}" min="${a || 0}" max="${b || 100}" value="${Math.round({ s, j: J, y: Y }[o][k] * 100)}"></label>`, ck = (o, k, t, n) => `<label class="row"><span>${t}${n ? `<small>${n}</small>` : ''}</span><input type="checkbox" data-o="${o}" data-k="${k}" ${{ s, j: J, y: Y }[o][k] ? 'checked' : ''}></label>`;
     const hall = `<h4>店内</h4>${rg('s', 'bgm', '店内の音')}${rg('s', 'se', '効果音')}${rg('s', 'sens', '見回す速さ', 40, 220)}${ck('s', 'invert', '上下の視点を逆にする')}`,
-      jug = `<h4>ジャグラー</h4>${ck('j', 'bgmOn', 'BGM')}${rg('j', 'bgmVol', 'BGMの音量')}${ck('j', 'seOn', '効果音')}${rg('j', 'seVol', '効果音の音量')}${ck('j', 'autoCredit', '貸出でクレジットに自動で入れる', 'オフの時は、投入口（PCはEnter）で入れます')}${ck('j', 'gogo1Bet', 'GOGO!CHANCE中は1枚掛けにする', '光っている間は、MAX BETでも1枚だけ入ります')}${ck('j', 'easyLever', '簡単レバーモード', 'メダルを掛ける前にレバーを引くと、MAX BETもまとめてやります')}${ck('j', 'msgBarOn', 'メッセージの帯を出す')}`,
+      vol = `${ck('j', 'bgmOn', 'BGM')}${rg('j', 'bgmVol', 'BGMの音量')}${ck('j', 'seOn', '効果音')}${rg('j', 'seVol', '効果音の音量')}`,
+      jug = `<h4>ジャグラー</h4>${vol}${ck('j', 'autoStopPeka', 'ペカったらオートを止める', 'オート中にGOGO!CHANCEが光ったら、自分で打てるようにオートを切ります')}${ck('j', 'autoCredit', '貸出でクレジットに自動で入れる', 'オフの時は、投入口（PCはEnter）で入れます')}${ck('j', 'gogo1Bet', 'GOGO!CHANCE中は1枚掛けにする', '光っている間は、MAX BETでも1枚だけ入ります')}${ck('j', 'easyLever', '簡単レバーモード', 'メダルを掛ける前にレバーを引くと、MAX BETもまとめてやります')}${ck('j', 'msgBarOn', 'メッセージの帯を出す')}`,
       ryu = `<h4>龍哮</h4>${rg('y', 'bgm', 'BGMの音量')}${rg('y', 'se', '効果音の音量')}${ck('y', 'zoom', 'リーチ中に液晶を拡大', '熱い場面で液晶に近づきます')}${ck('y', 'senbare', '先雷カスタム', '入賞した瞬間に光と音で知らせます')}${ck('y', 'reba', '振動', '対応しているスマホだけ')}${ck('y', 'flash', '強いフラッシュ', 'まぶしい時はオフにしてください')}`,
       view = `<h4>画面（店内・龍哮 共通）</h4><div class="row">画質<span class="seg" id="sQ">${[['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '軽い']].map(q => `<button data-q="${q[0]}" class="${s.quality === q[0] ? 'on' : ''}">${q[1]}</button>`).join('')}</span></div>`;
-    this.modal('設定', (kind === 'slot' ? [jug, hall, view, ryu] : kind === 'pachi' ? [ryu, hall, view, jug] : [hall, view, jug, ryu]).join('') + (SEAT.m ? '' : '<button class="danger" id="sR">最初からやり直す（データを消す）</button>'), [['とじる', null]]);
+    this.modal(only === 'vol' ? 'ジャグラーの音量' : '設定', only === 'vol' ? vol : (kind === 'slot' ? [jug, hall, view, ryu] : kind === 'pachi' ? [ryu, hall, view, jug] : [hall, view, jug, ryu]).join('') + (SEAT.m ? '' : '<button class="danger" id="sR">最初からやり直す（データを消す）</button>'), [['とじる', null]]);
     /* 座っている台には、その場で反映する */
     const send = (o, k, end) => { const b = SEAT.br; if (o === 's') SND.vol(); else if (b && b.apply && (o === 'j') === (b.kind === 'slot')) b.apply(o === 'j' ? J : Y, k, end); };
     $('mB').querySelectorAll('input[data-k]').forEach(e => { const O = { s, j: J, y: Y }[e.dataset.o], k = e.dataset.k, rng = e.type === 'range', set = (end) => { O[k] = rng ? e.value / 100 : e.checked; send(e.dataset.o, k, end); }; e.oninput = () => set(false); e.onchange = () => { set(true); store(); if (e.dataset.o === 's' && k === 'se') SND.beep('ok'); }; });
-    $('sQ').querySelectorAll('button').forEach(b => { b.onclick = () => { s.quality = b.dataset.q; WORLD.setQuality(); if (SEAT.br && SEAT.br.quality) SEAT.br.quality(s.quality); $('sQ').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); store(); }; });
+    if ($('sQ')) $('sQ').querySelectorAll('button').forEach(b => { b.onclick = () => { s.quality = b.dataset.q; WORLD.setQuality(); if (SEAT.br && SEAT.br.quality) SEAT.br.quality(s.quality); $('sQ').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); store(); }; });
     if ($('sR')) $('sR').onclick = () => { const b = $('sR'); if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'もう一度押すと、全部消えます'; return; } saveLock = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ } location.reload(); };
   },
-  news() { this.modal('更新履歴', '<h4>v1.6.0</h4><ul class="how"><li>一時離席中の台は、データカウンターに「一時離席中」と表示</li><li>スマホで、メニューなどのボタンが反応しない時があるのを修正</li><li>ジャグラーを打っている時も、後ろのお客さんや台が動くように</li><li>横画面のジャグラーを中央に寄せて、カメラの穴と重ならないように</li><li>縦画面の上がぼやけるのを対策</li><li>メニューボタンをピンクに統一、まわりの音を少し小さく</li></ul><h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
+  news() { this.modal('更新履歴', '<h4>v1.7.0</h4><ul class="how"><li>ジャグラーの設定に「ペカったらオートを止める」を追加</li><li>♪ボタンは、ジャグラーの音量だけを表示</li><li>ボーナス中に、投入口から1枚だけ入れてレバーが引けるのを修正</li><li>このゲームではジャグラーのミッションを廃止</li></ul><h4>v1.6.0</h4><ul class="how"><li>一時離席中の台は、データカウンターに「一時離席中」と表示</li><li>スマホで、メニューなどのボタンが反応しない時があるのを修正</li><li>ジャグラーを打っている時も、後ろのお客さんや台が動くように</li><li>横画面のジャグラーを中央に寄せて、カメラの穴と重ならないように</li><li>縦画面の上がぼやけるのを対策</li><li>メニューボタンをピンクに統一、まわりの音を少し小さく</li></ul><h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
 };
 
 /* ============================================================

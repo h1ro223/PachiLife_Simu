@@ -2,10 +2,16 @@
 
 ## いまの状態
 
-- v1.6.0 を main に反映
+- v1.7.0 を main に反映
 - 公開ページ：https://h1ro223.github.io/PachiLife_Simu/
 - リポジトリ：https://github.com/h1ro223/PachiLife_Simu
 - 受付済みで未着手の依頼：なし
+
+## v1.7.0 で変えたこと（行は目安）
+- ミッション廃止：`bridge.js` 13行で `MACHINE.noMission = true`
+- 「ペカったらオートを止める」：`JSET.autoStopPeka`（`script.js` 76行、最初はオフ）。`lightLamp` の上書き（`bridge.js` 28行）で光った瞬間に止める。台のセーブには無い項目なので、`machineStore`（1276行）で店側の値を残し、台からは `PLHall.opt()`（1261行）で読む
+- ♪ボタン：`UI.settings('vol')`（1409行）でジャグラーの音量4項目だけ
+- ボーナス中は2枚掛け：投入口から1枚だけの時はレバー不可（`bridge.js` 34行〜、`canPullLever`/`leverOn` を上書き）。オート中は足りないぶんを入れてから引く
 
 ## v1.6.0 で変えたこと（行は目安）
 - 離席中の表示：データカウンターの `iH` が 2 の時に「一時離席中」の帯と枠（`script.js` 816・825・837行）

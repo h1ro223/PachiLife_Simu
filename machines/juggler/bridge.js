@@ -9,6 +9,8 @@
   for (const k of ['forceByBtn', 'lampTapArmed']) { delete state[k]; Object.defineProperty(state, k, { get: () => false, set() {}, enumerable: true, configurable: true }); }
   delete state.forceBonus; Object.defineProperty(state, 'forceBonus', { get: () => dbgForce, set(v) { if (!v) dbgForce = false; }, enumerable: true, configurable: true });
   state.customProb = null;
+  /* このゲームではジャグラーのミッションは使わない（達成の判定も通知も出さない） */
+  MACHINE.noMission = true;
   /* ---- 音：よく使う音だけ先に準備し、特別な曲はボーナスが決まってから準備する（メモリ節約） ---- */
   const CORE = new Set(['BB', 'BB_A', 'BB_B', 'RB', 'BBFINISH', 'BBHIT1', 'BBHIT2']);
   const lateLoad = [];
@@ -22,7 +24,23 @@
     for (const k in BGM_FILES) if (assetUsable(k)) { if (CORE.has(k)) load(k, BGM_FILES[k]); else lateLoad.push(() => load(k, BGM_FILES[k])); }
   };
   const flushLate = async () => { while (lateLoad.length) await lateLoad.shift()(); };
-  const _light = lightLamp; lightLamp = function (...a) { const r = _light.apply(this, a); flushLate(); return r; };
+  const _light = lightLamp; lightLamp = function (...a) {
+    const was = state.lampLit, r = _light.apply(this, a); flushLate();
+    /* 設定「ペカったらオートを止める」。光った瞬間だけ（光ったままオートを入れ直した時は止めない） */
+    if (!was && state.autoMode && H.opt('autoStopPeka')) { setAutoMode(false); H.toast('ペカった！オートを止めたよ'); }
+    return r;
+  };
+  /* ボーナス中は2枚掛け。投入口から1枚だけ入れた状態では、レバーを引けない */
+  const short = () => state.inBonus && !state.replayPending && state.bet > 0 && state.bet < betCapNow();
+  const _can = canPullLever; canPullLever = function () { return !short() && _can(); };
+  const _lever = leverOn; leverOn = function (...a) {
+    if (short() && state.gamePhase === 'idle') {
+      if (state.autoMode) { /* オート中は足りないぶんを入れて、次の番で引く。メダルが無ければ貸出 */ if (state.credit + state.mochi < 1) rentCoins(); else setMaxBet(); }
+      else message('あと1枚入れてください（MAXBETか投入口）');
+      return;
+    }
+    return _lever.apply(this, a);
+  };
   /* 店の「大当り中」は、7が揃ってボーナスが始まってから（ペカっただけでは出さない） */
   const _sb = startBonus; startBonus = function (...a) { const r = _sb.apply(this, a); H.lamp(true); return r; };
   /* スタートが0に戻るのは、COUNTが「---」に変わった時。店の「大当り中」もそこで終わる */
@@ -48,7 +66,7 @@
     .dp-grid .dp-label{letter-spacing:0}.dp-grid .dp-item{min-width:0;padding-left:1px!important;padding-right:1px!important}
     html,body{height:100%;overflow:hidden;background:transparent!important;background-image:none!important}
     body{display:flex;align-items:center;justify-content:center}#app{padding-bottom:6px;width:100%;margin:0}
-    #footer,#dpAuto,#modalOverlay,#btnCatModel,#btnCatMinigame,#btnCatMission,#btnCatMachine,#btnCatReset,#dataSide,.modal-credit{display:none!important}
+    #missionToast,#footer,#dpAuto,#modalOverlay,#btnCatModel,#btnCatMinigame,#btnCatMission,#btnCatMachine,#btnCatReset,#dataSide,.modal-credit{display:none!important}
     @media (pointer:coarse){#keyGuide{display:none}}
     #app.wide{max-width:none;width:min(100%,920px);display:grid;grid-template-columns:var(--c1,52%) 1fr;gap:6px 8px;align-content:center;height:100%}
     #app.wide #machine{display:contents}
