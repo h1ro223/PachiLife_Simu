@@ -19,7 +19,7 @@ def trin(P,I):
     for k in range(3):np.add.at(n,I[:,k],f)
     return n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-9)
 slot=lambda **k:(lambda v:sit(v,**k))
-HS=((.150,.965,.40),(-.045,.955,.42));HP=((.13,.70,.26),(-.175,.80,.44))
+HS=((.160,1.005,.345),(-.040,1.005,.360));HP=((.13,.70,.26),(-.175,.845,.385))
 for i,(k,kw) in enumerate((('m1',dict(lean=5)),('m2',dict(lean=1,look=12)),('m3',dict(lean=9,look=5)),('m4',dict(lean=-1,look=14)),('f1',dict(lean=3)),('f2',dict(lean=7)))):
     p=make(k,S[k],slot(hands=HS,**kw),7400,i+1);rec('s_'+k,*pack(p,ao(p)))
 for i,(k,kw) in enumerate((('m1',dict(lean=0,look=8)),('m3',dict(lean=4)),('f1',dict(lean=1,look=6)),('m4',dict(lean=-4,look=12)))):
