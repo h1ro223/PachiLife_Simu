@@ -16,7 +16,7 @@
     delete SE_FILES.GRAPE14X;                                 // 廃止された音（ファイルが無いので読みに行かない）
     try { for (const k in SE_FILES) this.se[k] = new Audio(SE_FILES[k]); for (const k in BGM_FILES) this.bgm[k] = new Audio(BGM_FILES[k]); } catch (e) { /* 音なしで続行 */ }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
-    this.seGain = this.ctx.createGain(); this.seGain.connect(this.ctx.destination); this.bgmGain = this.ctx.createGain(); this.bgmGain.connect(this.ctx.destination); this.applyVolumes();
+    /* 大きめの音量で重なっても割れないように、最後に軽くおさえる */ const lm = this.ctx.createDynamicsCompressor(); lm.threshold.value = -6; lm.knee.value = 6; lm.ratio.value = 8; lm.attack.value = .003; lm.release.value = .16; lm.connect(this.ctx.destination); this.seGain = this.ctx.createGain(); this.seGain.connect(lm); this.bgmGain = this.ctx.createGain(); this.bgmGain.connect(lm); this.applyVolumes();
     const load = (k, u) => fetch(u).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, ng) => { const p = this.ctx.decodeAudioData(b, ok, ng); if (p && p.then) p.then(ok, ng); })).then(b => { this.buffers[k] = b; }).catch(() => {});
     for (const k in SE_FILES) if (assetUsable(k)) load(k, SE_FILES[k]);
     for (const k in BGM_FILES) if (assetUsable(k)) { if (CORE.has(k)) load(k, BGM_FILES[k]); else lateLoad.push(() => load(k, BGM_FILES[k])); }
@@ -25,7 +25,10 @@
   const _light = lightLamp; lightLamp = function (...a) { const r = _light.apply(this, a); flushLate(); return r; };
   /* 店の「大当り中」は、7が揃ってボーナスが始まってから（ペカっただけでは出さない） */
   const _sb = startBonus; startBonus = function (...a) { const r = _sb.apply(this, a); H.lamp(true); return r; };
-  const _eb = endBonus; endBonus = function (...a) { H.lamp(false); return _eb.apply(this, a); };
+  /* スタートが0に戻るのは、COUNTが「---」に変わった時。店の「大当り中」もそこで終わる */
+  let keep = null; const zero = () => { if (keep === null || state.bonusCountHold) return; keep = null; state.counts.start = 0; H.lamp(false); };
+  const _eb = endBonus; endBonus = function (...a) { const g = state.counts.start, r = _eb.apply(this, a); if (state.bonusCountHold) { keep = g; state.counts.start = g; el.dpStart.textContent = String(g); } else H.lamp(false); return r; };
+  const _rg = renderGraph; renderGraph = function (...a) { zero(); return _rg.apply(this, a); };
 
   /* ---- お金：店の財布から借りる（1,000円=46枚） ---- */
   rentCoins = function () {
@@ -39,13 +42,13 @@
   payback = function () { H.askLeave(); };
   /* ---- 1ゲームごとに店の時計とデータランプを進める ---- */
   let lastTotal = null;
-  const _save = saveGame; saveGame = function () { _save(); if (lastTotal === null) lastTotal = state.counts.total; const n = state.counts.total - lastTotal; lastTotal = state.counts.total; H.played(Math.max(0, n)); };
+  const _save = saveGame; saveGame = function () { zero(); _save(); if (lastTotal === null) lastTotal = state.counts.total; const n = state.counts.total - lastTotal; lastTotal = state.counts.total; H.played(Math.max(0, n)); };
 
   const css = document.createElement('style'); css.textContent = `
+    .dp-grid .dp-label{letter-spacing:0}.dp-grid .dp-item{min-width:0;padding-left:1px!important;padding-right:1px!important}
     html,body{height:100%;overflow:hidden;background:transparent!important;background-image:none!important}
     body{display:flex;align-items:center;justify-content:center}#app{padding-bottom:6px;width:100%;margin:0}
-    #footer,#dpAuto,#btnCatModel,#btnCatMinigame,#btnCatMission,#btnCatMachine,#btnCatReset,#dataSide,.modal-credit{display:none!important}
-    #systemModal .modal-section:has(#btnCatData),#systemModal .modal-section:has(#btnExportData){display:none!important}
+    #footer,#dpAuto,#modalOverlay,#btnCatModel,#btnCatMinigame,#btnCatMission,#btnCatMachine,#btnCatReset,#dataSide,.modal-credit{display:none!important}
     @media (pointer:coarse){#keyGuide{display:none}}
     #app.wide{max-width:none;width:min(100%,920px);display:grid;grid-template-columns:var(--c1,52%) 1fr;gap:6px 8px;align-content:center;height:100%}
     #app.wide #machine{display:contents}
@@ -65,12 +68,19 @@
   }
   let ft; const refit = () => { clearTimeout(ft); fit(); ft = setTimeout(fit, 260); setTimeout(fit, 700); };
 
+  /* 三本線のメニューは、店のメニューにまとめた */
+  openModal = function () { H.menu(); };
+  { const v = document.getElementById('btnVolPop'); if (v) for (const t of ['pointerdown', 'click']) v.addEventListener(t, e => { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'click') H.menu(true); }, true); }
+  document.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat) { const o = [...document.querySelectorAll('.sub-overlay')].reverse().find(q => !q.hidden); if (o) o.click(); else H.menu(); } });
+
   const ready = () => {
     document.querySelector('.dp-unit').textContent = info.id + '番台'; document.querySelector('.dp-name').textContent = MACHINE.name;
     document.getElementById('btnRent').innerHTML = '貸出<small>1000円 46枚</small>'; document.getElementById('btnPayback').innerHTML = '席を立つ';
     const w = document.querySelectorAll('.wallet-item'); w[1].querySelector('.w-label').textContent = 'この台の投資';
     if (w[2]) w[2].querySelector('.w-label').textContent = '財布'; if (w[3]) w[3].style.display = 'none';
-    const show = () => { const e = document.getElementById('wKaishu'); if (e) { const t = H.cash().toLocaleString(); if (e.textContent !== t) e.textContent = t; } }; show(); setInterval(show, 200);
+    /* 元の画面更新が同じ欄に「回収 0」を書いて点滅していたので、書き先を分ける */
+    const e = document.getElementById('wKaishu'); el.wKaishu = document.createElement('span');
+    const show = () => { if (e) { const t = H.cash().toLocaleString(); if (e.textContent !== t) e.textContent = t; } }; show(); setInterval(show, 200);
     if (state.lampLit) flushLate();
     addEventListener('resize', refit); addEventListener('orientationchange', refit); if (window.visualViewport) visualViewport.addEventListener('resize', refit); refit();
     /* 長押し・ダブルタップで拡大やコピーが出ないように */
@@ -89,9 +99,14 @@
       return { ok: true, warn: state.lampLit ? 'GOGO!CHANCEが光っています。本当に席を立つ？' : (MACHINE.godZone && state.szNext > 0 ? '何か起きそうな気がする…。本当に席を立つ？' : '') };
     },
     /* 席を立つ：BETとCREDITも全部、持ちメダルへ戻す */
-    leave() { setAutoMode(false); if (!state.replayPending && state.bet > 0) { state.mochi += state.bet; state.totalIn -= state.bet; state.bet = 0; } state.mochi += state.credit; state.credit = 0; saveGame(); const m = state.mochi; try { audio.stopBGM(); audio.stopSELoop(); audio.ctx && audio.ctx.close(); } catch (e) { /* 無視 */ } return { stock: m }; },
+    leave() { if (keep !== null) { state.bonusCountHold = false; zero(); } setAutoMode(false); if (!state.replayPending && state.bet > 0) { state.mochi += state.bet; state.totalIn -= state.bet; state.bet = 0; } state.mochi += state.credit; state.credit = 0; saveGame(); const m = state.mochi; try { audio.stopBGM(); audio.stopSELoop(); audio.ctx && audio.ctx.close(); } catch (e) { /* 無視 */ } return { stock: m }; },
     auto(n) { if (n) { state.autoTurbo = n > 1; state.autoSpeed = n; if (!state.autoMode) setAutoMode(true); } else setAutoMode(false); syncAutoBtn(); },
     get autoOn() { return state.autoMode ? state.autoSpeed : 0; },
+    /* 店の小窓を開いている間は、オートとキー操作を止める（元のメニューと同じ） */
+    pause(on) { el.modalOverlay.hidden = !on; },
+    /* 店の設定画面から：その場で反映する */
+    apply(p, k, end) { if (k === 'bgmOn') applyBgmToggle(p.bgmOn); else if (k === 'seOn') applySeToggle(p.seOn); else state[k] = p[k]; if (k === 'bgmVol' || k === 'seVol') { audio.applyVolumes(); syncSoundControls(); if (end && k === 'seVol') audio.playSE('BET'); } if (k === 'msgBarOn') { applyMsgBar(); refit(); } if (end) { saveGame(); updateUI(); } },
+    open(id) { audio.ensure(); document.getElementById(id === 'sound' ? 'btnCatSound' : 'btnCatHelp').click(); },
     resume() { try { audio.ctx && audio.ctx.resume(); } catch (e) { /* 無視 */ } }
   };
   window.BR = BR;

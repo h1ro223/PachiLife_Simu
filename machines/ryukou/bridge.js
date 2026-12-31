@@ -7,6 +7,7 @@
   /* 店用の釘：渋い=約12回・普通=約15回・甘い=約18回（1,000円あたり） */
   const NS = window.RY.NAIL_SETS; NS.tight.opt = { heso: 11.3, jump: 0.2, yori: 2.4, warpCut: 4.6 }; NS.normal.opt = { heso: 11.6, jump: 0.3, yori: 1.4, warpCut: 3.2 }; NS.sweet.opt = { heso: 11.9, jump: 0.4, yori: 1.2, warpCut: 1.2 };
   const css = document.createElement('style'); css.textContent = `
+    body[data-lay="land"] .pane{border:0!important;box-shadow:none!important}
     #m-gallery,#mTitle,#mGal,#btnReset,#nails,#specs{display:none!important}
     label.tg:has(#s-autoLend){display:none!important}
     #title,.title,[data-scene=title] .ttl{visibility:hidden}
@@ -20,13 +21,21 @@
   App.showTitle = function () { this.mode = 'title'; this.titleK = 0; };
   App.start = function () { this.audio.unlock(); this.mode = 'play'; document.body.dataset.scene = 'play'; this.last = performance.now(); if (!Save.data.seenGuide) { Save.data.seenGuide = true; Save.store(); this.open('guide'); } };
   App.setSpec = App.setNail = App.playDemo = function () {};
+  /* 横画面：PUSHとハンドルのまわりに出ていた黒い四角（台の下皿の一部）を消して、部品だけを見せる */
+  const _layout = App.layout; App.layout = function (...a) { const r = _layout.apply(this, a), c = this.cab; if (c && c.deck) c.deck.children.forEach(o => { if (o !== c.push && o !== c.handle) o.visible = !(this.lay === 'land' && this.views.length); }); return r; };
+  /* その2つを描く時に黒く塗りつぶさず、うしろの背景を残す */
+  const _aim = App.aim; App.aim = function (cam, w, ...a) { if (this.lay === 'land' && this.views.length) this.r.autoClear = w !== this.views[0].w; return _aim.call(this, cam, w, ...a); };
+  /* メニューと設定は、店のものにまとめた */
+  const _open = App.open; App.open = function (id) { if (id === 'menu' || id === 'set') { this.holding = false; H.menu(id === 'set'); return; } _open.call(this, id); };
   /* 店の時計・データランプへ */
-  let lastTotal = null, clock = 0;
+  let lastTotal = null, clock = 0, sp = null;
   const _frame = App.frame; App.frame = function (t) {
     const a = this.time; _frame.call(this, t); if (this.mode !== 'play' || this.paused) return; const dt = Math.max(0, this.time - a); clock += dt * this.speed;
     if (clock > 0.5) { H.tick(clock); clock = 0; }
     const d = Save.data; if (lastTotal === null) lastTotal = d.total; if (d.total !== lastTotal) { H.played(d.total - lastTotal); lastTotal = d.total; }
     H.lamp(this.machine.state !== 'normal');
+    /* スタートは、大当りが終わるまで0にしない（店のデータランプと同じ） */
+    if (this.machine.state === 'normal') sp = d.spins; else if (this.machine.rushLike) sp = 0; else if (sp !== null) { const e = $('dSpin'); if (e.textContent !== String(sp)) e.textContent = sp; }
   };
   const BR = {
     kind: 'pachi',
@@ -38,6 +47,11 @@
       return { ok: true };
     },
     leave() { App.auto = App.holding = false; const n = App.world ? App.world.balls.length : 0; Save.data.fired = Math.max(0, Save.data.fired - n); const m = Save.data.balls + n; Save.store(); cancelAnimationFrame(App.raf); try { const c = App.audio && (App.audio.ctx || App.audio.ac); c && c.close && c.close(); } catch (e) { /* 無視 */ } try { App.r.dispose(); App.r.forceContextLoss(); } catch (e) { /* 無視 */ } return { stock: m }; },
+    pause(on) { if (on) { App.holding = false; App.paused = true; } else App.close(); },
+    /* 店の設定画面から：その場で反映する */
+    apply(p, k, end) { const s = Save.data.set; s[k] = p[k]; if (k === 'bgm' || k === 'se') { App.audio.volumes(); if (end && k === 'se') App.audio.se('hold'); } else if (k === 'senbare') App.machine.senbare = p[k]; else if (k === 'flash') App.lcd.soft = !p[k]; if (end) Save.store(); },
+    quality(q) { Save.data.set.quality = q; App.fps.lv = 0; App.setQuality(); Save.store(); },
+    open(id) { App.open(id); },
     resume() { try { App.audio.unlock(); } catch (e) { /* 無視 */ } }
   };
   window.BR = BR;
@@ -45,7 +59,6 @@
   App.boot().then(() => {
     if (!App.machine) { H.ready(BR); return; }
     App.start();
-    const mm = $('m-menu').querySelector('.body'); const b = document.createElement('button'); b.textContent = '席を立つ'; b.onclick = () => { App.close(); H.askLeave(); }; mm.prepend(b);
     H.ready(BR);
   });
 })();
