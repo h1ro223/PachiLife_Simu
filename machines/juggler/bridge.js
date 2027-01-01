@@ -72,13 +72,23 @@
 
   const css = document.createElement('style'); css.textContent = `
     .dp-grid .dp-label{letter-spacing:0}.dp-grid .dp-item{min-width:0;padding-left:1px!important;padding-right:1px!important}
-    /* スタートは4桁まで入るように、BB・RBより広く。枠がせまい画面では、数字を枠に合わせて縮める */
-    .dp-grid{flex:1.15}#app.wide .bg-cell{width:6px}.dp-side .dp-item{padding:2px 4px;gap:2px}.dp-grid .dp-item{flex:1 1 0;container-type:inline-size}.dp-grid .dp-item:nth-child(3){flex:1.8 1 0}.dp-grid .dp-num{font-size:min(16px,27cqw)}
+    /* スタートは4桁まで入るように、BB・RBより広く。せまい画面では、3つの数字を同じ大きさのまま縮める */
+    .dp-grid{flex:1.15;container-type:inline-size}#app.wide .bg-cell{width:6px}.dp-side .dp-item{padding:2px 4px;gap:2px}.dp-grid .dp-item{flex:1 1 0}.dp-grid .dp-item:nth-child(3){flex:1.8 1 0}.dp-grid .dp-num{font-size:min(16px,12cqw);letter-spacing:.5px}
     html,body{height:100%;overflow:hidden;background:transparent!important;background-image:none!important}
     body{display:flex;align-items:center;justify-content:center}#app{padding-bottom:6px;width:100%;margin:0}
     #missionToast,#footer,#dpAuto,#modalOverlay,#btnCatModel,#btnCatMinigame,#btnCatMission,#btnCatMachine,#btnCatReset,.modal-credit{display:none!important}
     body:not(.pc) #dataSide,.ds-item.off{display:none!important}
     @media (pointer:coarse){#keyGuide{display:none}}
+    #gRing,#gArrow,#gBox{position:fixed;z-index:900;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#gRing[hidden],#gArrow[hidden],#gBox[hidden],#gBox [hidden]{display:none!important}
+    #gRing,#gArrow{pointer-events:none}#gRing{box-sizing:border-box;border:3px solid #ffe14a;box-shadow:0 0 0 2px rgba(0,0,0,.65),0 0 16px 5px rgba(255,225,74,.85),inset 0 0 10px rgba(255,225,74,.7);animation:gPulse .9s ease-in-out infinite}@keyframes gPulse{50%{transform:scale(1.1);opacity:.65}}
+    #gArrow{z-index:901;display:flex;flex-direction:column;align-items:flex-start;animation:gBob .7s ease-in-out infinite}@keyframes gBob{50%{translate:0 -6px}}
+    #gArrow b{background:#ffe14a;color:#221800;font:900 13px/1 sans-serif;padding:6px 10px;border-radius:99px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+    #gArrow i{width:0;height:0;border:9px solid transparent;border-top:12px solid #ffe14a;border-bottom:0;margin-left:calc(var(--tx,20px) - 9px)}
+    #gArrow.below{flex-direction:column-reverse;animation-direction:reverse}#gArrow.below i{border-top:0;border-bottom:12px solid #ffe14a}
+    #gBox{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 8px;background:#fff8e8;color:#3a2410;border:3px solid #ffb21e;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.6);text-align:center}
+    #gBox strong{font-size:15px;line-height:1.3}#gBox small{font-size:11px;color:#7a5a38}
+    #gBox ol{display:flex;gap:3px;margin:0;padding:0;list-style:none;width:100%}#gBox li{flex:1;min-width:0;padding:3px 0;border-radius:6px;background:#eadfc8;color:#8a7250;font-size:10px;font-weight:bold;white-space:nowrap}#gBox li em{display:block;font-style:normal;font-size:12px}#gBox li.on{background:#e8481c;color:#fff}
+    #gBox button{border:0;background:#d8c8a8;color:#4a3418;font:bold 11px sans-serif;border-radius:99px;padding:5px 14px;touch-action:manipulation}
     #app.wide{max-width:none;width:min(100%,920px);display:grid;grid-template-columns:var(--c1,52%) 1fr;gap:6px 8px;align-content:center;height:100%}
     #app.wide #machine{display:contents}
     #app.wide #topBanner,#app.wide #footer,#app.wide #msgBar{display:none!important}
@@ -128,6 +138,49 @@
   H.tapFix(document, '#btnMenu, #btnVolPop, #btnPayback, #bonusGraph, .sub-overlay button');
   document.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat) { const o = [...document.querySelectorAll('.sub-overlay')].reverse().find(q => !q.hidden); if (o) o.click(); else H.menu(); } });
 
+  /* ---- はじめての人向けの案内：台の状態を見て、次に押す所を丸と矢印で指す ----
+     貸出 → 投入口 → MAX BET → レバー → 停止。MAX BETまで使うか、3ゲーム回したら終わり */
+  const STEPS = ['貸出', '投入口', 'MAX BET', 'レバー', '停止'];
+  let gd = null;
+  const endGuide = () => { if (!gd) return; clearInterval(gd.t); for (const e of [gd.ring, gd.arrow, gd.box]) e.remove(); gd = null; };
+  const nextStep = () => {
+    if (state.autoMode || state.betLock || state.payoutLock || state.xLock || state.freezeLock || !el.modalOverlay.hidden || [...document.querySelectorAll('.sub-overlay')].some(o => !o.hidden)) return null;
+    const lit = state.lampLit;
+    if (state.gamePhase === 'spinning') { const i = reels.findIndex(r => r.mode === 'spin'); return i < 0 ? null : { n: 4, at: el.stopBtns[i], pill: 'ここ', title: lit ? '光った！ 図柄を狙って止めよう' : '停止ボタンで止めよう', sub: '左・中・右の順に3つ' }; }
+    if (state.gamePhase !== 'idle') return null;
+    const cap = betCapNow(), lever = (title) => ({ n: 3, at: el.lever, pill: 'ここ', title, sub: 'レバーを押すとリールが回る' }), max = { n: 2, at: el.btnMaxBet, pill: 'ここ', title: `「MAX BET」で${cap}枚かけよう`, sub: 'CREDITのメダルがまとめて入る' };
+    if (state.replayPending) return lever('リプレイ！ そのままレバーを引こう');
+    if (state.bet >= cap) return lever(lit ? '光った！ レバーを引こう' : 'レバーを引こう');
+    if (state.credit + state.bet >= cap) return max;
+    if (state.mochi > 0) return { n: 1, at: el.btnInsert, pill: '長押し', title: '投入口を長押しして、メダルを入れよう', sub: `先に${cap}枚がBET、残りはCREDITにたまる` };
+    if (state.credit > 0) return max;
+    if (H.cash() >= 1000) return { n: 0, at: el.btnRent, pill: 'ここ', title: '「貸出」でメダルを借りよう', sub: '1000円で46枚' };
+    return state.bet > 0 ? lever('レバーを引こう') : null;
+  };
+  const drawGuide = () => {
+    const g = gd; if (!g || off) return;
+    const spin = state.gamePhase === 'spinning'; if (spin && !g.spin) g.games++; g.spin = spin;
+    if (g.last === 2 && state.bet >= betCapNow()) g.max = true;
+    if (!g.fin && state.gamePhase === 'idle' && !state.payoutLock && (g.max && g.games > 0 || g.games >= 3)) { g.fin = performance.now(); H.guideDone(); g.close.textContent = '閉じる'; g.title.textContent = 'これで基本はOK！ あとはくり返し'; g.sub.textContent = '上の「オート」を押すと、自動でも打てるよ'; g.list.hidden = true; g.ring.hidden = g.arrow.hidden = true; }
+    const d = document.getElementById('dataPanel').getBoundingClientRect(), place = () => { Object.assign(g.box.style, { left: d.left + 'px', top: d.top + 'px', width: d.width + 'px', minHeight: d.height + 'px' }); };
+    if (g.fin) { g.box.hidden = false; place(); if (performance.now() - g.fin > 9000) endGuide(); return; }
+    const s = nextStep(); g.last = s ? s.n : g.last; g.ring.hidden = g.arrow.hidden = g.box.hidden = !s; if (!s) return;
+    const key = s.n + s.title; if (g.key !== key) { g.key = key; g.title.textContent = s.title; g.sub.textContent = s.sub; g.pill.textContent = '①②③④⑤'[s.n] + ' ' + s.pill; [...g.list.children].forEach((e, i) => e.classList.toggle('on', i === s.n)); }
+    place();
+    const r = s.at.getBoundingClientRect(), pad = 5, round = Math.abs(r.width - r.height) < 12 || s.n === 2;
+    Object.assign(g.ring.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px', borderRadius: round ? '50%' : '12px' });
+    const w = g.arrow.offsetWidth, h = g.arrow.offsetHeight, below = r.top - h - pad - 8 < 0, cx = r.left + r.width / 2, x = Math.max(2, Math.min(innerWidth - w - 2, cx - w / 2));
+    g.arrow.classList.toggle('below', below); g.arrow.style.left = x + 'px'; g.arrow.style.top = (below ? r.bottom + pad + 4 : r.top - h - pad - 4) + 'px'; g.arrow.style.setProperty('--tx', cx - x + 'px');
+  };
+  const startGuide = () => {
+    endGuide();
+    const mk = (id, html) => { const e = document.createElement('div'); e.id = id; e.innerHTML = html || ''; document.body.appendChild(e); return e; };
+    const ring = mk('gRing'), arrow = mk('gArrow', '<b></b><i></i>'), box = mk('gBox', `<strong></strong><small></small><ol>${STEPS.map((t, i) => `<li><em>${'①②③④⑤'[i]}</em>${t}</li>`).join('')}</ol><button type="button" id="gClose">案内を閉じる</button>`);
+    gd = { ring, arrow, box, pill: arrow.firstChild, title: box.querySelector('strong'), sub: box.querySelector('small'), list: box.querySelector('ol'), close: box.querySelector('button'), games: 0, max: false, spin: state.gamePhase === 'spinning', last: -1, fin: 0, key: '' };
+    gd.close.addEventListener('click', () => { H.guideDone(); endGuide(); }); H.tapFix(document, '#gClose');
+    gd.t = setInterval(drawGuide, 80); drawGuide();
+  };
+
   const ready = () => {
     document.querySelector('.dp-unit').textContent = info.id + '番台'; document.querySelector('.dp-name').textContent = MACHINE.name;
     document.getElementById('btnRent').innerHTML = '貸出<small>1000円 46枚</small>'; document.getElementById('btnPayback').innerHTML = '一時離席';
@@ -142,12 +195,14 @@
     /* 長押し・ダブルタップで拡大やコピーが出ないように */
     document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
     H.ready(BR);
+    if (H.guide()) startGuide();
   };
   const _pay = updateUI; updateUI = function () { _pay(); const b = document.getElementById('btnPayback'); if (b) { const ng = !BR.canLeave().ok; b.disabled = false; b.classList.toggle('disabled', ng); } };
 
   let off = false;   // 一時離席中
   const BR = {
     kind: 'slot',
+    guide: () => startGuide(),
     get state() { return state; },
     canLeave() {
       if (state.gamePhase !== 'idle') return { ok: false, why: 'リールが止まってから席を立ってね' };
