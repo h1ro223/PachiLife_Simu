@@ -44,6 +44,9 @@
     }
     return _lever.apply(this, a);
   };
+  /* CREDITボタンは、台にメダルが入っていれば押せる（CREDITもBETも持ちメダルへ戻す。リプレイの分は戻さない） */
+  canCreditOut = () => state.gamePhase === 'idle' && !state.betLock && !state.payoutLock && !state.xLock && !state.freezeLock && !taUiOn() && (state.credit > 0 || state.bet > 0) && !coTimer;
+  const _co = startCreditOut; startCreditOut = function () { if (canCreditOut() && state.bet > 0) { stopWinBlink(); state.credit += state.bet; state.totalIn -= state.bet; state.bet = 0; syncMedalDisplay(); } return _co.apply(this, arguments); };
   /* 回転数は、掛けた枚数3枚で1回転。足りない時は、元の「1ゲーム=+1」を先に打ち消しておく */
   const _sg = startGame; startGame = function (...a) { if (!state.inBonus && !H.coin(state.bet || 3)) { state.counts.start--; state.counts.total--; } return _sg.apply(this, a); };
   /* 店の「大当り中」は、7が揃ってボーナスが始まってから（ペカっただけでは出さない） */
@@ -69,6 +72,8 @@
 
   const css = document.createElement('style'); css.textContent = `
     .dp-grid .dp-label{letter-spacing:0}.dp-grid .dp-item{min-width:0;padding-left:1px!important;padding-right:1px!important}
+    /* スタートは4桁まで入るように、BB・RBより広く。枠がせまい画面では、数字を枠に合わせて縮める */
+    .dp-grid{flex:1.15}#app.wide .bg-cell{width:6px}.dp-side .dp-item{padding:2px 4px;gap:2px}.dp-grid .dp-item{flex:1 1 0;container-type:inline-size}.dp-grid .dp-item:nth-child(3){flex:1.8 1 0}.dp-grid .dp-num{font-size:min(16px,27cqw)}
     html,body{height:100%;overflow:hidden;background:transparent!important;background-image:none!important}
     body{display:flex;align-items:center;justify-content:center}#app{padding-bottom:6px;width:100%;margin:0}
     #missionToast,#footer,#dpAuto,#modalOverlay,#btnCatModel,#btnCatMinigame,#btnCatMission,#btnCatMachine,#btnCatReset,.modal-credit{display:none!important}
@@ -110,7 +115,7 @@
     if (on) {
       /* 左はできるだけ大きく。右は残りの幅と高さに入る大きさ */
       const m = document.getElementById('machine'), gap = 34; a.style.maxWidth = ''; a.style.setProperty('--zl', 1); a.style.setProperty('--zr', 1); layoutReels(); const zl = Math.min((V - 12) / m.offsetHeight, (W * .60 - gap) / 440, 2.2); a.style.setProperty('--zl', zl.toFixed(3)); const zr = Math.min((V - 12) / side.offsetHeight, (W - 440 * zl - gap * 2) / 440, zl, 1.6); a.style.setProperty('--zr', zr.toFixed(3)); layoutReels(); renderDataPanel(true);
-    } else if (wide) { const n = H.inset(); a.style.maxWidth = n ? Math.min(920, W - n * 2) + 'px' : ''; for (let c = 58; c >= 30; c -= 2) { a.style.setProperty('--c1', c + '%'); layoutReels(); if (document.getElementById('reelSection').offsetHeight <= V - 12) break; } }
+    } else if (wide) { const n = H.inset(); a.style.maxWidth = n ? Math.min(920, W - n * 2) + 'px' : ''; for (let c = 54; c >= 30; c -= 2) { a.style.setProperty('--c1', c + '%'); layoutReels(); if (document.getElementById('reelSection').offsetHeight <= V - 12) break; } }
     else { let w = Math.min(440, W); for (;;) { a.style.maxWidth = w + 'px'; layoutReels(); if (a.scrollHeight <= V || w <= 280) break; w -= 8; } }
     window.scrollTo(0, 0);
   }
