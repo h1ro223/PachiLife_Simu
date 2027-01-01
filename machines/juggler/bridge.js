@@ -27,7 +27,7 @@
   };
   const flushLate = async () => { while (lateLoad.length) await lateLoad.shift()(); };
   const _light = lightLamp; lightLamp = function (...a) {
-    const was = state.lampLit, r = _light.apply(this, a); flushLate();
+    const was = state.lampLit, r = _light.apply(this, a); flushLate(); if (!was) H.peka();
     /* 設定「ペカったらオートを止める」。光った瞬間だけ（光ったままオートを入れ直した時は止めない） */
     if (!was && state.autoMode && H.opt('autoStopPeka')) { setAutoMode(false); H.toast('ペカった！オートを止めたよ'); }
     return r;
@@ -68,7 +68,8 @@
     .dp-grid .dp-label{letter-spacing:0}.dp-grid .dp-item{min-width:0;padding-left:1px!important;padding-right:1px!important}
     html,body{height:100%;overflow:hidden;background:transparent!important;background-image:none!important}
     body{display:flex;align-items:center;justify-content:center}#app{padding-bottom:6px;width:100%;margin:0}
-    #missionToast,#footer,#dpAuto,#modalOverlay,#btnCatModel,#btnCatMinigame,#btnCatMission,#btnCatMachine,#btnCatReset,#dataSide,.modal-credit{display:none!important}
+    #missionToast,#footer,#dpAuto,#modalOverlay,#btnCatModel,#btnCatMinigame,#btnCatMission,#btnCatMachine,#btnCatReset,.modal-credit{display:none!important}
+    body:not(.pc) #dataSide,.ds-item.off{display:none!important}
     @media (pointer:coarse){#keyGuide{display:none}}
     #app.wide{max-width:none;width:min(100%,920px);display:grid;grid-template-columns:var(--c1,52%) 1fr;gap:6px 8px;align-content:center;height:100%}
     #app.wide #machine{display:contents}
@@ -76,13 +77,37 @@
     #app.wide #reelSection{grid-column:1;grid-row:1/4;align-self:center;margin:0}
     #app.wide #dataPanel{grid-column:2;grid-row:1;margin:0}#app.wide #walletBar{grid-column:2;grid-row:2;margin:0}
     #app.wide #controlPanel{grid-column:2;grid-row:3;margin:0;background:linear-gradient(#e4e4ea,#a9a9b3);border-radius:12px;padding:6px}
+    /* PC：左にリールとボタンをまとめて大きく、右にデータ */
+    #app.pc{max-width:none;width:100%;height:100%;padding:0;display:flex;align-items:center;justify-content:center;gap:clamp(12px,2vw,34px)}
+    #app.pc #machine{width:440px;flex:none;zoom:var(--zl,1)}#app.pc #pcSide{width:440px;flex:none;zoom:var(--zr,1);display:flex;flex-direction:column;gap:10px}
+    #pcSide:empty{display:none}#app.pc #dataPanel{margin:0}#app.pc #dataSide{display:flex!important;flex:none;max-width:none;padding:0}
+    #app.pc .ds-label{font-size:11px;color:#b6b6c6}#app.pc .ds-num{font-size:19px}.ds-item:has(#dsDiff){grid-column:1/-1}#app.pc .ds-title{font-size:12px}#app.pc #graphRange{font-size:12px}
   `; document.head.appendChild(css);
+
+  /* ---- PCの右側：差枚の折れ線と、確率などのデータ（設定・ミッション・判別チャレンジは出さない） ---- */
+  const side = document.createElement('div'); side.id = 'pcSide'; let pc = false, B0 = null;
+  for (const k of ['dsSetting', 'dsMission', 'dsChallenge']) { const e = document.getElementById(k); if (e) e.closest('.ds-item').classList.add('off'); }
+  /* 座る前の、この台の今日の動きから続けて描く */
+  const loadLog = () => { B0 = H.base(); const q = B0.graph.concat([Math.round(B0.diff)]), n = q.length - 1; state.diffLog = B0.g > 0 ? q.map((d, i) => [Math.round(B0.g * i / n), d]) : [[0, 0]]; const g = B0.g; if (g > 1000 || ![100, 200, 300, 500, 1000].includes(state.graphMinG)) state.graphMinG = 1000; document.getElementById('graphRange').value = String(state.graphMinG); };
+  const diffNow = () => (B0 ? B0.diff : 0) + state.totalOut - state.totalIn;
+  logDiff = function () { if (!B0) return; const g = state.counts.total, d = Math.round(diffNow()), L = state.diffLog; if (L.length && L[L.length - 1][0] === g) L[L.length - 1][1] = d; else L.push([g, d]); if (L.length > 2400) state.diffLog = L.filter((_, i) => i % 2 === 0 || i === L.length - 1); };
+  let dsT = 0; renderDataPanel = function (force) {
+    if (!pc || !B0) return; const now = performance.now(); if (!force && now - dsT < 400) { clearTimeout(renderDataPanel.t); renderDataPanel.t = setTimeout(() => renderDataPanel(true), 420); return; } dsT = now;
+    const c = state.counts, b = c.bb + c.rb, d = Math.round(diffNow()), set = (k, v) => { document.getElementById(k).textContent = v; }, rate = (n) => n > 0 ? '1/' + (c.total / n).toFixed(1) : '1/---';
+    set('dsBB', rate(c.bb)); set('dsRB', rate(c.rb)); set('dsRate', c.total > 0 ? ((c.total * 3 + d) / (c.total * 3) * 100).toFixed(1) + '%' : '---%'); set('dsAvgG', b > 0 ? Math.round(c.total / b) + 'G' : '---'); set('dsDiff', (d >= 0 ? '+' : '') + d.toLocaleString()); document.getElementById('dsDiff').classList.toggle('minus', d < 0); drawDiffGraph();
+  };
+  /* 拡大している時も、リールの大きさを正しく測る */
+  const _lr = layoutReels; layoutReels = function () { if (!pc) return _lr(); const r = document.getElementById('reel0'), w = r.offsetWidth, h = Math.round(w * 470 / 1280), g = Math.round(h * CELL_GAP_RATIO), p = Math.round(h * PEEK_RATIO), st = document.documentElement.style; st.setProperty('--cellH', h + 'px'); st.setProperty('--cellGap', g + 'px'); st.setProperty('--windowH', (h * 3 + g * 2 + p * 2) + 'px'); reels.forEach(q => q.resize(h + g, p)); };
 
   /* ---- 画面に合わせる（ページはスクロールさせない） ---- */
   function fit() {
     const a = document.getElementById('app'), W = innerWidth, V = innerHeight; if (!W || !V) return;
-    const wide = W > V * 1.15 && V < 720; a.classList.toggle('wide', wide);
-    if (wide) { const n = H.inset(); a.style.maxWidth = n ? Math.min(920, W - n * 2) + 'px' : ''; for (let c = 58; c >= 30; c -= 2) { a.style.setProperty('--c1', c + '%'); layoutReels(); if (document.getElementById('reelSection').offsetHeight <= V - 12) break; } }
+    const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches, on = mouse && W > V * 1.15 && W >= 760 && V >= 420, wide = !on && W > V * 1.15 && V < 720; a.classList.toggle('wide', wide);
+    if (on !== pc) { pc = on; const dp = document.getElementById('dataPanel'), ds = document.getElementById('dataSide'); a.classList.toggle('pc', on); document.body.classList.toggle('pc', on); ds.hidden = !on; if (on) { a.appendChild(side); side.append(dp, ds); } else { a.prepend(dp); a.after(ds); side.remove(); } }
+    if (on) {
+      /* 左はできるだけ大きく。右は残りの幅と高さに入る大きさ */
+      const m = document.getElementById('machine'), gap = 34; a.style.maxWidth = ''; a.style.setProperty('--zl', 1); a.style.setProperty('--zr', 1); layoutReels(); const zl = Math.min((V - 12) / m.offsetHeight, (W * .60 - gap) / 440, 2.2); a.style.setProperty('--zl', zl.toFixed(3)); const zr = Math.min((V - 12) / side.offsetHeight, (W - 440 * zl - gap * 2) / 440, zl, 1.6); a.style.setProperty('--zr', zr.toFixed(3)); layoutReels(); renderDataPanel(true);
+    } else if (wide) { const n = H.inset(); a.style.maxWidth = n ? Math.min(920, W - n * 2) + 'px' : ''; for (let c = 58; c >= 30; c -= 2) { a.style.setProperty('--c1', c + '%'); layoutReels(); if (document.getElementById('reelSection').offsetHeight <= V - 12) break; } }
     else { let w = Math.min(440, W); for (;;) { a.style.maxWidth = w + 'px'; layoutReels(); if (a.scrollHeight <= V || w <= 280) break; w -= 8; } }
     window.scrollTo(0, 0);
   }
@@ -103,7 +128,7 @@
     /* 元の画面更新が同じ欄に「回収 0」を書いて点滅していたので、書き先を分ける */
     const e = document.getElementById('wKaishu'); el.wKaishu = document.createElement('span');
     const show = () => { if (e) { const t = H.cash().toLocaleString(); if (e.textContent !== t) e.textContent = t; } }; show(); setInterval(show, 200);
-    if (state.lampLit) flushLate();
+    if (state.lampLit) flushLate(); loadLog();
     addEventListener('resize', refit); addEventListener('orientationchange', refit); if (window.visualViewport) visualViewport.addEventListener('resize', refit); refit();
     /* 長押し・ダブルタップで拡大やコピーが出ないように */
     document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });

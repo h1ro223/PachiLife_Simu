@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const APP_VERSION = '1.11.1';
+const APP_VERSION = '1.12.0';
 const SAVE_KEY = 'pachilife_save_v1';
 
 /* ============================================================
@@ -78,7 +78,7 @@ function dayInfo(day) {
 const freshSave = () => ({
   v: 1, seed: (Math.random() * 1e9) | 0, day: 1, min: MORNING, hp: 100, tick: null, cash: 5000, medal: 0, b4: 0, b1: 0, prize: 0,
   dayStart: 5000, worked: 0, worktotal: 0, playtotal: 0, best: 0, log: [], halls: null, rolled: 0, begun: 0, volUp: 1, held: 0, jug: null, ryu: null, seen: {}, jobBest: 0,
-  set: { mus: 0.5, bgm: 0.5, se: 0.7, sens: 1, quality: 'auto', invert: false }
+  set: { mus: 0.5, bgm: 0.5, se: 0.7, sens: 1, quality: 'auto', invert: false, pa: true }
 });
 /* 台ごとの設定（店の設定画面にまとめてある） */
 const JSET = { msgBarOn: false, gogo1Bet: false, easyLever: false, autoCredit: false, bgmOn: true, seOn: true, bgmVol: .85, seVol: .7, autoStopPeka: false };
@@ -187,6 +187,8 @@ const HALL = {
       const who = act && !first ? WORLD.seeker() : null;   // 台を探して歩いている人がいれば、その人が座りに行く
       const free = this.ms.filter(m => !m.occ && m !== SEAT.m && !(SEAT.want === m) && !WORLD.resv(m) && !(act && !who && this.seen(m))); if (!free.length) break; const m = this.choose(free, ev); if (who && WORLD.goSit(who, m)) break; if (act && !first && this.seen(m)) break; this.take(m); changed = true; need--;
     }
+    /* ジャグ連ゾーンの台が空いたら、店の人数が足りていても、歩いている人がねらって座りに来る */
+    if (act && !first && t < 1320 && n < (tg + .14) * this.ms.length && rnd() < .16 * dt) { const z = this.ms.filter(m => this.zone(m) && WORLD.free(m) && !WORLD.resv(m)); if (z.length) { const w = WORLD.seeker(); if (w) WORLD.goSit(w, this.choose(z, ev)); } }
     if (changed && !quick) WORLD.people.dirty = true;
   },
   /* ゲームの1分は現実の3秒なので、目の前の動きだけでは1日の回転数がまるで足りない。
@@ -195,8 +197,16 @@ const HALL = {
     const sl = TYPES[m.type].slot, h = m.jg || m.pc, r = sl ? 12.5 : 6; m.ex = (m.ex || 0) + dt * (r - (sl ? .75 : .3)); if (m.ex < 1 || m.bonus || this.seen(m) || h && !(sl ? !h.flag && !h.inB : h.free2go())) return;
     while (m.ex >= 1) { m.ex--; if (sl) this.slotGame(m); else this.pachiSpin(m); if (m.bonus) { m.ex -= m.bonus.left * r; this.end(m); } }
   },
-  /* 空いている台から1つ選ぶ。データの良い台・イベント機種ほど人気 */
-  choose(free, ev) { let sum = 0; const w = free.map(m => { let v = 1; if (TYPES[m.type].slot && m.g > 300) { const rate = (m.bb + m.rb) / m.g * 150; v = clamp(rate * rate * rate, .15, 6); } if (m.log[0] && m.log[0].diff > 1500) v *= 1.4; if (m.type === 'ryu1') v *= 1.2; if (!TYPES[m.type].slot) v *= 1.25; if (ev.type === m.type) v *= 2; sum += v; return v; }); let q = rnd() * sum, k = 0; while (k < w.length - 1 && (q -= w[k]) > 0) k++; return free[k]; },
+  /* ジャグ連ゾーン：ボーナスのあと100ゲーム以内で空いたジャグラー。いちばん人気 */
+  zone: (m) => TYPES[m.type].slot && !m.bonus && m.bb + m.rb > 0 && m.since <= 100 && m.g > 0,
+  /* 空いている台から1つ選ぶ。ジャグ連ゾーン・合成確率・REGの多さ・昨日の差枚・イベント機種で人気が決まる */
+  choose(free, ev) {
+    let sum = 0; const w = free.map(m => {
+      let v = 1; const sl = TYPES[m.type].slot;
+      if (sl && m.g > 300) { const rate = (m.bb + m.rb) / m.g * 150; v = clamp(rate * rate * rate, .15, 6); } if (sl && m.g > 1000) v *= clamp(Math.pow(m.rb / m.g * 330, 1.6), .5, 2.4);   // REGが多い＝高設定かも
+      if (this.zone(m)) v = Math.max(v, 1) * 8; if (m.log[0] && m.log[0].diff > 1500) v *= 1.4; if (m.type === 'ryu1') v *= 1.2; if (!sl) v *= 1.25; if (ev.type === m.type) v *= 2; sum += v; return v;
+    }); let q = rnd() * sum, k = 0; while (k < w.length - 1 && (q -= w[k]) > 0) k++; return free[k];
+  },
   /* 台に人を座らせる（o: 前の台から移ってきた人） */
   take(m, o) { m.ex = 0; const ev = dayInfo(S.day), st = !o && ev.k === 'star' && ev.type === m.type && !this.starIn(); m.occ = { v: o ? o.v : st ? STARV : Math.floor(rnd() * 1e6), from: m.diff, budget: 350 + rnd() * 1600 * (TYPES[m.type].slot ? 1 : 3) + (st ? 3000 : 0) }; if (o && o.f !== undefined) m.occ.f = o.f; },
   /* 来店した演者が店内にいるか */
@@ -371,7 +381,7 @@ class Jug {
   }
   /* 第3停止を押したまま、指先を小さく回して楽しむ（離した瞬間に光るかも） */
   *neji(sec) { const end = this.mk + sec, x = -.070; let a = 0; while (this.mk < end) { a += 1.9; this.hand(1, x + Math.cos(a) * .012, .006 + Math.sin(a) * .008, .018); yield this.w(.085); } this.hand(1, x, .006, .018); yield this.w(.12 + rnd() * .2); }
-  light(late) { this.lamp = 1; if (late && this.k !== 'gogo') { this.se('GOGOCHANCE'); this.gsnd = this.mk + this.D.GOGOCHANCE; } if (this.flag === 'BB' && this.ver === 'X') this.later(.8, () => { if (this.lamp && !this.inB) this.music([['GOGOCHANCE_X', 0]], true); }); }
+  light(late) { this.lamp = 1; if (this.live) GAZE.peka(this.m); if (late && this.k !== 'gogo') { this.se('GOGOCHANCE'); this.gsnd = this.mk + this.D.GOGOCHANCE; } if (this.flag === 'BB' && this.ver === 'X') this.later(.8, () => { if (this.lamp && !this.inB) this.music([['GOGOCHANCE_X', 0]], true); }); }
 
   /* ---------- 抽選（レバーを叩いた瞬間） ---------- */
   draw() {
@@ -582,6 +592,7 @@ class Rig {
     /* 途中から見る台：いまの場面（変動中・大当り中・RUSH中）の演出から始める */
     const D = this.dir; if (q.state === 'bonus') { D.total = q.pay; if (q.attPhase === 'off') D.event('bonusEnd', { spin: q.after, pay: q.pay, chain: q.chain }); else { if (q.attPhase === 'open') q.round = Math.max(0, q.round - 1); q.attPhase = 'wait'; q.attT = 1e9; D.event('bonusStart', { spin: q.after, from: q.chain > 1 ? 'rush' : 'normal', chain: q.chain, since: m.since }); } }
     else if (q.rushLike) { if (q.spin) { D.rushScene(q.state === 'lt'); D.total = q.pay; D.ledBase(); D.bgm(q.state === 'lt' ? 'lt' : 'rush', .2); D.event('spinStart', q.spin); } else D.event('rushStart', { lt: q.state === 'lt', first: false, up: false }); } else if (q.spin) D.event('spinStart', q.spin);
+    /* 大当り中の台：図柄は、そろった当たりの数字で止めておく */ if (q.state === 'bonus' && q.after && q.after.sym) this.lcd.reels.forEach((r, i) => r.snap(q.after.sym[i]));
     this.scr.position.set(m.x + m.d * .0085, .64 + (RYU.X.LCD_RECT.y + 517) * RYU.U, m.z - m.d * RYU.X.LCD_RECT.x * RYU.U); this.scr.rotation.y = Math.PI / 2 * m.d; this.scr.visible = false; this.ldt = 0; this.dir.update(.02); this.lcd.update(.02);
   }
   /* 遠くなった台：中身はそのまま、絵と玉だけを片づける */
@@ -835,43 +846,79 @@ const WORLD = {
     this.trays = add(tray, vm({ roughness: .42, metalness: .25 }), 60); this.trays.count = 0; this.propAt = at;
     /* 足元の影 */
     const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexShader: 'varying vec2 u; void main(){ u = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.); }', fragmentShader: 'varying vec2 u; void main(){ float d = length(u); float a = smoothstep(1., .05, d); gl_FragColor = vec4(.03, .012, .006, a * .55 + a * a * a * a * .33); }' }); const fg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.shC = add(fg, sm, ms.length); this.shC.renderOrder = 1; ms.forEach((m, i) => this.shC.setMatrixAt(i, M4.compose(V.set(m.cx, .004, m.z), Q.identity(), new THREE.Vector3(.82, 1, .72)))); this.shW = add(fg, sm, 13); this.shW.renderOrder = 1;
+    this.shC = add(fg, sm, ms.length); this.shC.renderOrder = 1; ms.forEach((m, i) => this.shC.setMatrixAt(i, M4.compose(V.set(m.cx, .004, m.z), Q.identity(), new THREE.Vector3(.82, 1, .72)))); this.shW = add(fg, sm, 13 + 40); this.shW.renderOrder = 1;
   },
   setProps() {
     const c = this._c || (this._c = new THREE.Color()), CC = ['#c81e1e', '#1e4fa0', '#2c7a3c', '#e8e4da', '#241c18', '#d89a20', '#4a2a18']; let n = 0, k = 0; const M = new THREE.Matrix4(); HALL.ms.forEach((m) => { const o = m.occ; if (!o) return; if (o.v % 5 < 3) { this.cans.setMatrixAt(n, this.propAt(m, TYPES[m.type].slot ? -.285 : -.27, .628, .13 + (o.v % 4) * .008)); this.cans.setColorAt(n++, c.set(CC[o.v % 7])); } if (TYPES[m.type].slot && m.diff - o.from > 250) { const q = Math.min(3, 1 + Math.floor((m.diff - o.from) / 900)); for (let j = 0; j < q && k < 60; j++) this.trays.setMatrixAt(k++, this.propAt(m, (o.v % 9 - 4) * .008, 1.991 + j * .097, -.09)); } }); void M;
     this.cans.count = n; this.trays.count = k; this.cans.instanceMatrix.needsUpdate = this.trays.instanceMatrix.needsUpdate = true; if (this.cans.instanceColor) this.cans.instanceColor.needsUpdate = true;
   },
   mergeGeo(gs) { if (gs.length === 1) return gs[0]; let nv = 0, ni = 0; gs.forEach(g => { nv += g.attributes.position.count; ni += g.index.count; }); const o = new THREE.BufferGeometry(), I = new Uint32Array(ni); for (const [k, s] of [['position', 3], ['normal', 3], ['uv', 2]]) { const A = new Float32Array(nv * s); let a = 0; for (const g of gs) { A.set(g.attributes[k].array, a); a += g.attributes[k].array.length; } o.setAttribute(k, new THREE.BufferAttribute(A, s)); } let a = 0, b = 0; for (const g of gs) { for (let i = 0; i < g.index.count; i++) I[b + i] = g.index.array[i] + a; a += g.attributes.position.count; b += g.index.count; } o.setIndex(new THREE.BufferAttribute(I, 1)); return o; },
-  /* データランプの画面。文字の部分は最初に1回だけ描き、数字は描画の中で直接出す
-     （絵を送り直さないので、全台が毎ゲーム変わっても軽く、台の動きとぴったり同時に変わる） */
+  /* データランプの画面。文字の部分は最初に1回だけ描き、数字と折れ線は描画の中で直接出す
+     （絵を送り直さないので、全台が毎ゲーム変わっても軽く、台の動きとぴったり同時に変わる）。
+     「回数・確率」の面と「折れ線グラフ・当たり履歴3回」の面を、時間で交互に出す */
   lamps(add, ms, at) {
-    const cv = document.createElement('canvas'), CW = 400, CH = 156, K = CW / 256; cv.width = cv.height = 2048; const g = cv.getContext('2d'), cell = (i, f) => { g.save(); g.translate((i % 5) * CW, Math.floor(i / 5) * CH); g.beginPath(); g.rect(0, 0, CW, CH); g.clip(); g.scale(K, K); f(); g.restore(); };
-    const head = (t) => { g.fillStyle = '#cfe0ff'; g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText(t, 66, 18); };
-    ms.forEach((m, i) => cell(i, () => { const slot = TYPES[m.type].slot, N = (l, X) => g.fillText(l, X, 40); g.fillStyle = '#140804'; g.font = 'bold 19px Oswald, sans-serif'; g.textAlign = 'center'; g.fillText(m.id, 29, 19); head(TYPES[m.type].short); g.fillStyle = '#93a4c4'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; if (slot) { N('BIG', 36); N('REG', 100); N('スタート', 192); } else { N('大当り', 48); N('スタート', 172); } g.fillStyle = '#7f90b0'; g.font = 'bold 11px sans-serif'; g.textAlign = 'left'; g.fillText('総', 208, 97); }));
-    cell(ms.length, () => { g.fillStyle = '#fff2c8'; g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText('大当り中！', 66, 18); });
-    /* 一時離席中：上の帯に大きく出す */
-    cell(ms.length + 1, () => { g.fillStyle = '#1a0d00'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.fillText('一時離席中', 157, 20); });
-    /* 数字：上の段がランプ用、下の段が総回転数用 */
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i < 10; i++) { g.font = 'bold 120px DSEG, monospace'; g.fillText(i, i * 128 + 64, 1790); g.font = 'bold 84px sans-serif'; g.fillText(i, i * 128 + 64, 1954); }
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = this.aniso; const n = ms.length, q = new THREE.PlaneGeometry(.45, .176), id = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); this.dlN = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.dlH = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); this.dlH.setUsage(THREE.DynamicDrawUsage); this.dlN.setUsage(THREE.DynamicDrawUsage); q.setAttribute('iI', id); q.setAttribute('iN', this.dlN); q.setAttribute('iH', this.dlH); ms.forEach((m, i) => id.setXY(i, i, TYPES[m.type].slot ? 1 : 0));
-    const mt = new THREE.ShaderMaterial({ uniforms: { t: { value: t }, uT: uni.time }, vertexShader: 'attribute vec2 iI; attribute vec4 iN; attribute float iH; varying vec2 p, id; varying vec4 n; varying float h; void main(){ p = vec2(uv.x, 1. - uv.y) * vec2(256., 100.); id = iI; n = iN; h = iH; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform sampler2D t; uniform float uT; varying vec2 p, id; varying vec4 n; varying float h; vec2 gx, gy;
-        vec4 cell(float i){ i = floor(i + .5); vec2 c = vec2(mod(i, 5.), floor(i / 5. + .001)), q = clamp(p, vec2(.6), vec2(255.4, 99.4)) * ${K.toFixed(5)}; return textureGrad(t, (c * vec2(400., 156.) + q) / 2048., gx * ${(K / 2048).toFixed(8)}, gy * ${(K / 2048).toFixed(8)}); }
-        /* c: 真ん中（right > .5 なら右端）、z: 文字の高さ、w: 1文字の幅、row: 数字の段の中心 */
-        float num(float v, vec2 c, float z, float w, float row, float em, float right){ v = floor(v + .5); float d = v > 9999.5 ? 5. : v > 999.5 ? 4. : v > 99.5 ? 3. : v > 9.5 ? 2. : 1.; float x = (p.x - c.x) / w + (right > .5 ? d : d * .5), y = (p.y - c.y) / z; if (x < 0. || x >= d || abs(y) > .62) return 0.; float k = d - 1. - floor(x), a = mod(floor(v / pow(10., k) + .002), 10.), s = em / z; return textureGrad(t, vec2(a * 128. + 64. + (fract(x) - .5) * w * s, row + y * em) / 2048., gx * s / 2048., gy * s / 2048.).a; }
+    const cv = document.createElement('canvas'), K = 2.66, CW = 682, HH = 60, BH = 268, HY = Math.ceil((ms.length + 2) / 3) * HH; cv.width = cv.height = 2048; const g = cv.getContext('2d'), FS = 'sans-serif';
+    const cell = (x, y, h, f) => { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, CW, h); g.clip(); g.scale(K, K); f(); g.restore(); }, head = (i, f) => cell((i % 3) * CW, Math.floor(i / 3) * HH, HH, f), body = (i, f) => cell((i % 3) * CW, HY + Math.floor(i / 3) * BH, BH, f);
+    const T = (t, x, y, px, c, al, w) => { g.fillStyle = c; g.font = `bold ${px}px ${FS}`; g.textAlign = al || 'left'; if (w) g.fillText(t, x, y, w); else g.fillText(t, x, y); };
+    /* 上の帯：台番号と機種名 */
+    ms.forEach((m, i) => head(i, () => { g.fillStyle = '#140804'; g.font = 'bold 19px Oswald, sans-serif'; g.textAlign = 'center'; g.fillText(m.id, 27, 18); T(TYPES[m.type].short, 62, 16.5, 13, '#cfe0ff'); }));
+    head(ms.length, () => T('大当り中！', 62, 17, 14.5, '#fff2c8')); head(ms.length + 1, () => T('一時離席中', 155, 18, 18, '#1a0d00', 'center'));
+    /* 面の文字。0: ジャグラーの回数 1: 龍哮の回数 2・3: グラフと履歴 4: 履歴の種類 */
+    const rule = () => { g.fillStyle = '#2b3a5c'; g.fillRect(5, 68, 246, .8); }, low = (p) => { T(p, 5, 89, 12.5, '#a9bbdf'); T('1/', 33, 91, 19, '#7fd4ff'); T('総回転', 131, 89, 12.5, '#a9bbdf'); };
+    body(0, () => { T('BIG', 34, 33, 11.5, '#ff9c8c', 'center'); T('REG', 94, 33, 11.5, '#ffd98a', 'center'); T('スタート', 192, 33, 11.5, '#9df0b4', 'center'); rule(); low('合成'); });
+    body(1, () => { T('大当り', 62, 33, 11.5, '#ff9c8c', 'center'); T('スタート', 186, 33, 11.5, '#9df0b4', 'center'); rule(); low('確率'); });
+    for (const [i, t] of [[2, '差枚'], [3, '差玉']]) body(i, () => { g.fillStyle = '#04070f'; g.fillRect(5, 26, 142, 70); g.strokeStyle = '#33456b'; g.lineWidth = .8; g.strokeRect(5, 26, 142, 70); g.fillStyle = '#1c2943'; for (let k = 1; k < 4; k++) if (k !== 2) g.fillRect(5, 26 + k * 17.5, 142, .6); for (let k = 1; k < 4; k++) g.fillRect(5 + k * 35.5, 26, .6, 70); g.fillStyle = '#6a7ea8'; g.fillRect(5, 60.6, 142, .9); T(t, 8, 36, 8.5, '#8fa3cc'); T('当たり履歴', 202, 35, 10.5, '#a9bbdf', 'center'); g.fillStyle = '#22304e'; for (let k = 0; k < 3; k++) g.fillRect(153, 40 + k * 19.4, 98, 17.6); });
+    body(4, () => { T('BIG', 2, 15, 13, '#ff7a66'); T('REG', 2, 45, 13, '#ffcf5a'); T('当', 8, 75, 13, '#ff7a66'); T('－', 30, 105, 13, '#6a7ea8'); });
+    /* 数字：上の段がランプ用、下の段が小さい文字用。10番目は「-」 */
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i < 11; i++) { g.font = 'bold 120px DSEG, monospace'; g.fillText(i < 10 ? i : '-', i * 128 + 64, 1790); g.font = 'bold 84px sans-serif'; g.fillText(i < 10 ? i : '-', i * 128 + 64, 1954); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = this.aniso; const n = ms.length, q = new THREE.PlaneGeometry(.45, .176), at_ = (k, s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); if (k !== 'iI') a.setUsage(THREE.DynamicDrawUsage); q.setAttribute(k, a); return a; }, id = at_('iI', 2); this.dlN = at_('iN', 4); this.dlH = at_('iH', 1); this.dlK = at_('iK', 3); this.dlK.array.fill(-1); ms.forEach((m, i) => id.setXY(i, i, TYPES[m.type].slot ? 1 : 0));
+    /* 折れ線：1台1行、64点（0: 点なし、1〜255: 高さ） */
+    this.dlG = new Uint8Array(64 * n); this.dlT = new THREE.DataTexture(this.dlG, 64, n, THREE.RedFormat); this.dlT.unpackAlignment = 1; this.dlT.needsUpdate = true; this.dlS = []; this.dlI = 0;
+    const F = (v) => v.toFixed(8), mt = new THREE.ShaderMaterial({ uniforms: { t: { value: t }, uG: { value: this.dlT }, uT: uni.time }, vertexShader: 'attribute vec2 iI; attribute vec4 iN; attribute float iH; attribute vec3 iK; varying vec2 p, id; varying vec4 n; varying float h; varying vec3 kk; void main(){ p = vec2(uv.x, 1. - uv.y) * vec2(256., 100.); id = iI; n = iN; h = iH; kk = iK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform sampler2D t, uG; uniform float uT; varying vec2 p, id; varying vec4 n; varying float h; varying vec3 kk; vec2 gx, gy;
+        vec4 tx(vec2 o, vec2 q){ return textureGrad(t, (o + q * ${F(K)}) / 2048., gx * ${F(K / 2048)}, gy * ${F(K / 2048)}); }
+        vec4 head(float i){ i = floor(i + .5); return tx(vec2(mod(i, 3.) * ${CW}., floor(i / 3. + .001) * ${HH}.), clamp(p, vec2(.6), vec2(255.4, 21.6))); }
+        vec4 body(float i, vec2 q){ return tx(vec2(mod(i, 3.) * ${CW}., ${HY}. + floor(i / 3. + .001) * ${BH}.), clamp(q, vec2(.6), vec2(255.4, 99.4))); }
+        /* c: 真ん中（al .5 なら右端、-.5 なら左端）、z: 文字の高さ、w: 1文字の幅、row: 数字の段の中心。マイナスは「---」 */
+        float num(float v, vec2 c, float z, float w, float row, float em, float al){ bool no = v < -.5; v = floor(abs(v) + .5); float d = no ? 3. : v > 9999.5 ? 5. : v > 999.5 ? 4. : v > 99.5 ? 3. : v > 9.5 ? 2. : 1.; float x = (p.x - c.x) / w + d * (.5 + al), y = (p.y - c.y) / z; if (x < 0. || x >= d || abs(y) > .62) return 0.; float k = d - 1. - floor(x), a = no ? 10. : mod(floor(v / pow(10., k) + .002), 10.), s = em / z; return textureGrad(t, vec2(a * 128. + 64. + (fract(x) - .5) * w * s, row + y * em) / 2048., gx * s / 2048., gy * s / 2048.).a; }
+        #define SEG(v, c, z, al) num(v, c, z, (z) * .816, 1790., 120., al)
         void main(){ gx = dFdx(p); gy = dFdy(p); float aw = step(1.5, h), hot = step(.5, h) - aw, y = p.y / 100., pu = .5 + .5 * sin(uT * 7.); vec3 c = mix(mix(vec3(.0033, .0086, .0296), vec3(.0015, .003, .0091), y), mix(vec3(.195, .007, .0024), vec3(.023, .0012, .0006), y) * (.75 + .5 * pu), hot);
           /* 離席中：青みどりの画面に、オレンジの帯と枠をゆっくり光らせる */
-          c = mix(c, mix(vec3(.002, .045, .05), vec3(.001, .012, .016), y), aw); float am = aw * max(step(p.y, 25.), max(max(step(p.x, 4.), step(252., p.x)), step(96., p.y))); c = mix(c, vec3(1., .43, .02) * (.80 + .20 * sin(uT * 3.2)), am);
-          if (p.x < 58. && p.y < 24.) c = mix(vec3(1., .195, .06), vec3(1., .645, .068), hot);
-          bool top = p.x > 60. && p.y < 24.; vec4 a = cell(top && h > .5 ? (aw > .5 ? ${n + 1}. : ${n}.) : id.x); c = c * (1. - a.a) + a.rgb;
-          float yy = 67.; vec3 A = vec3(1., .10, .068), B = vec3(1., .585, .042), G = vec3(.102, 1., .254); vec3 off = vec3(0.);
-          if (id.y > .5) { c = mix(c, A, num(n.x, vec2(36., yy), 30., 24.5, 1790., 120., 0.)); c = mix(c, B, num(n.y, vec2(100., yy), 30., 24.5, 1790., 120., 0.)); c = mix(c, G, num(n.z, vec2(192., yy - 2.), 34., 27.8, 1790., 120., 0.)); }
-          else { c = mix(c, A, num(n.x, vec2(48., yy - 2.), 34., 27.8, 1790., 120., 0.)); c = mix(c, G, num(n.z, vec2(172., yy - 2.), 34., 27.8, 1790., 120., 0.)); }
-          c = mix(c, vec3(.212, .279, .434), num(n.w, vec2(250., 93.), 11., 6.4, 1954., 84., 1.));
-          gl_FragColor = vec4(pow(c, vec3(1. / 1.0)) * 1.5, 1.); }` });
+          c = mix(c, mix(vec3(.002, .045, .05), vec3(.001, .012, .016), y), aw); float am = aw * max(step(p.y, 23.), max(max(step(p.x, 3.), step(253., p.x)), step(97., p.y))); c = mix(c, vec3(1., .43, .02) * (.80 + .20 * sin(uT * 3.2)), am);
+          if (p.x < 54. && p.y < 22.) c = mix(vec3(1., .195, .06), vec3(1., .645, .068), hot);
+          /* 7秒は回数、5秒はグラフと履歴。台ごとに切り替わる時をずらす。大当り中・離席中・まだ回っていない台は、回数のまま */
+          float ph = mod(uT + id.x * 2.63, 12.), B = step(7., ph) * step(h, .5) * step(.5, n.w); vec3 A = vec3(1., .10, .068), Y = vec3(1., .585, .042), G = vec3(.102, 1., .254), C = vec3(.16, .62, 1.), W = vec3(.62, .76, 1.);
+          if (p.y < 22.) { vec4 a = head(p.x > 56. && h > .5 ? (aw > .5 ? ${n + 1}. : ${n}.) : id.x); c = c * (1. - a.a) + a.rgb; }
+          else if (B < .5) {
+            vec4 a = body(id.y > .5 ? 0. : 1., p); c = c * (1. - a.a) + a.rgb; float hit = n.x + n.y;
+            if (id.y > .5) { c = mix(c, A, SEG(n.x, vec2(34., 53.), 24., 0.)); c = mix(c, Y, SEG(n.y, vec2(94., 53.), 24., 0.)); c = mix(c, G, SEG(n.z, vec2(192., 53.), 25., 0.)); }
+            else { c = mix(c, A, SEG(n.x, vec2(62., 53.), 25., 0.)); c = mix(c, G, SEG(n.z, vec2(186., 53.), 25., 0.)); }
+            c = mix(c, C, SEG(hit > .5 ? n.w / hit : -1., vec2(54., 84.), 20., -.5)); c = mix(c, W, SEG(n.w, vec2(250., 84.), 20., .5));
+          } else {
+            vec4 a = body(id.y > .5 ? 2. : 3., p); c = c * (1. - a.a) + a.rgb;
+            if (p.x > 5. && p.x < 147. && p.y > 26. && p.y < 96.) { float fx = (p.x - 7.) / 138. * 63.; int i = int(clamp(floor(fx), 0., 62.)), r = int(id.x + .5); float u = texelFetch(uG, ivec2(i, r), 0).r * 255., v = texelFetch(uG, ivec2(i + 1, r), 0).r * 255.;
+              if (u > .5 && v > .5 && fx >= 0. && fx <= 63.) { float y0 = 94. - (u - 1.) / 254. * 66., y1 = 94. - (v - 1.) / 254. * 66., m = mix(y0, y1, fx - float(i)), sl = (y1 - y0) * 63. / 138., aa = max(length(vec2(gx.y, gy.y)), .01), d = abs(p.y - m) / sqrt(1. + sl * sl); vec3 L = m < 61.05 ? vec3(.12, 1., .30) : vec3(1., .30, .12);
+                if ((p.y - m) * (p.y - 61.05) < 0.) c = mix(c, L, .16); c = mix(c, L, 1. - smoothstep(1.15 - aa * .5, 1.15 + aa, d)); } }
+            for (int i = 0; i < 3; i++) { float v = i == 0 ? kk.x : i == 1 ? kk.y : kk.z, y0 = 40. + float(i) * 19.4; if (p.x < 153. || p.y < y0 || p.y > y0 + 17.6) continue; float ty = v < -.5 ? 3. : v > 199999.5 ? 2. : v > 99999.5 ? 1. : 0.; vec2 q = vec2(p.x - 156., p.y - y0 - 1.); if (q.x > 0. && q.x < (ty > 2.5 ? 90. : 34.)) { a = body(4., vec2(q.x, clamp(q.y, .5, 17.) + 2. + ty * 30.)); c = c * (1. - a.a) + a.rgb; }
+              if (v > -.5) c = mix(c, ty > .5 && ty < 1.5 ? Y : A, SEG(mod(v, 100000.), vec2(248., y0 + 8.9), 13.5, .5)); }
+          }
+          gl_FragColor = vec4(c * 1.5, 1.); }` });
     const o = add(q, mt, n); ms.forEach((m, i) => o.setMatrixAt(i, at(m))); this.updateLamps();
   },
-  updateLamps() { const N = this.dlN, H = this.dlH, a = N.array, h = H.array; let c = false, d = false; for (const m of HALL.ms) { const i = m.i, k = i * 4, b = SEAT.away && m === SEAT.m ? 2 : m.bonus ? 1 : 0; if (a[k] !== m.bb || a[k + 1] !== m.rb || a[k + 2] !== m.since || a[k + 3] !== m.g) { a[k] = m.bb; a[k + 1] = m.rb; a[k + 2] = m.since; a[k + 3] = m.g; c = true; } if (h[i] !== b) { h[i] = b; d = true; } } if (c) N.needsUpdate = true; if (d) H.needsUpdate = true; },
+  updateLamps() {
+    const N = this.dlN, H = this.dlH, Q = this.dlK, a = N.array, h = H.array, kk = Q.array; let c = false, d = false, e = false;
+    for (const m of HALL.ms) {
+      const i = m.i, k = i * 4, b = SEAT.away && m === SEAT.m ? 2 : m.bonus ? 1 : 0; if (a[k] !== m.bb || a[k + 1] !== m.rb || a[k + 2] !== m.since || a[k + 3] !== m.g) { a[k] = m.bb; a[k + 1] = m.rb; a[k + 2] = m.since; a[k + 3] = m.g; c = true; } if (h[i] !== b) { h[i] = b; d = true; }
+      /* 当たり履歴：新しい順に3回。BIG=そのまま、REG=+10万、龍哮=+20万 */
+      const L = m.hist.length, sl = TYPES[m.type].slot; for (let j = 0; j < 3; j++) { const q = m.hist[L - 1 - j], v = q ? Math.min(q.g || 0, 9999) + (sl ? q.t === 'RB' ? 100000 : 0 : 200000) : -1; if (kk[i * 3 + j] !== v) { kk[i * 3 + j] = v; e = true; } }
+    }
+    if (c) N.needsUpdate = true; if (d) H.needsUpdate = true; if (e) Q.needsUpdate = true;
+    /* 折れ線は、1コマに3台ずつ見て、変わった台だけ作り直す */
+    for (let z = 0; z < (this.dlS.length ? 3 : HALL.ms.length); z++) {
+      const m = HALL.ms[this.dlI]; this.dlI = (this.dlI + 1) % HALL.ms.length; const v = m.graph.concat([Math.round(m.diff)]), key = v.length + '/' + Math.round(m.diff / 10); if (this.dlS[m.i] === key) continue; this.dlS[m.i] = key; let mx = 500; for (const q of v) mx = Math.max(mx, Math.abs(q)); mx *= 1.06;
+      const use = m.g < 1 ? 0 : clamp(Math.ceil(64 * m.g / 800), 2, 64), o = m.i * 64; for (let x = 0; x < 64; x++) { if (x >= use) { this.dlG[o + x] = 0; continue; } const f = x / (use - 1) * (v.length - 1), p = Math.floor(f), y = lerp(v[p], v[Math.min(v.length - 1, p + 1)], f - p); this.dlG[o + x] = 1 + Math.round(clamp(y / mx * .5 + .5, 0, 1) * 254); } this.dlT.needsUpdate = true;
+    }
+  },
 
   /* ---------- 看板・のぼり・ドア・空 ---------- */
   boards() {
@@ -941,8 +988,9 @@ const WORLD = {
     for (const k in H) { const h = H[k], g = new THREE.BufferGeometry(), q = new Int16Array(b, O + h.pos, h.n * 4), p = new Float32Array(h.n * 3), nr = new Int8Array(b, O + h.nor, h.n * 4), nn = new Float32Array(h.n * 3), pid = new Float32Array(h.n), pd = new Uint8Array(b, O + h.pid, h.n); for (let i = 0; i < h.n; i++) { for (let j = 0; j < 3; j++) { p[i * 3 + j] = q[i * 4 + j] * K; nn[i * 3 + j] = nr[i * 4 + j] / 127; } pid[i] = pd[i]; } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('aC', new THREE.BufferAttribute(new Uint8Array(b, O + h.col, h.n * 4).slice(), 4, true)); g.setAttribute('aP', new THREE.BufferAttribute(pid, 1)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, O + h.idx, h.t).slice(), 1)); P.geo[k] = g; if (/^[sp]_/.test(k)) this.armWeights(k, g); if (h.f) P.fr[k] = { n: h.f, p: new Int16Array(b, O + h.fp, h.f * h.n * 4).slice(), q: new Int8Array(b, O + h.fn, h.f * h.n * 4).slice() }; }
     /* 部位ごとに色を変えられる材質 */
     const mat = (seat) => { const m = new THREE.MeshStandardMaterial({ roughness: .82, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1.55 }); m.onBeforeCompile = (s) => { s.uniforms.uT = uni.time; 
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${seat ? 'attribute vec3 aH; attribute vec4 iL; attribute vec3 iQ;\n#define aP aH.z\n#define iR iL.w\n' : 'attribute float aP; attribute float iR; varying float vFd;'} attribute vec4 aC; attribute vec3 iT, iB, iH; attribute vec3 iG; varying vec3 vGl; uniform float uT;   varying vec3 vC; varying float vAo; varying float vPid; varying vec3 vOp; varying float vR;`).replace('#include <begin_vertex>', `vec3 transformed = position; vR = iR; ${seat ? '' : 'vFd = max(0., -iG.x);'} vGl = iG * pow(clamp(normal.z * .92 - normal.y * .12 + .22, 0., 1.), 1.5) * smoothstep(-.25, .30, position.z) * smoothstep(.45, .85, position.y); { vec3 ip = instanceMatrix[3].xyz;   } vAo = aC.a; vPid = aP; vOp = position; vec3 sk = pow(aC.rgb, vec3(2.2)); sk = mix(vec3(dot(sk, vec3(.33))), sk, .80) * vec3(1.30, 1.36, 1.44); vC = aP < .5 ? sk * mix(vec3(1.), vec3(.86,.80,.74), fract(iR * 7.3)) : aP < 1.5 ? iT : aP < 2.5 ? iB : aP < 3.5 ? vec3(.55,.54,.52) * (fract(iR * 3.1) > .5 ? 1. : .12) : aP < 4.5 ? iH : aP < 5.5 ? vec3(.82,.84,.86) : iB * .8 + .03;
-        ${seat ? `float up = smoothstep(.62, 1.35, position.y); float hd = smoothstep(1.12, 1.22, position.y); float a = uT * (.5 + fract(iR * 5.) * .4) + iR * 40.; transformed.x += sin(a) * .010 * up + sin(a * .37) * .02 * hd; transformed.z += sin(a * .7 + 1.) * .008 * up + sin(a * .23) * .014 * hd; transformed.y += sin(a * 1.9) * .002 * up; transformed = mix(transformed, position, max(aH.x, aH.y)); transformed += iL.xyz * aH.x + iQ * aH.y;` : ''}`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${seat ? 'attribute vec3 aH; attribute vec4 iL; attribute vec3 iQ;\n#define aP aH.z\n#define iR iL.w\n' : 'attribute float aP; attribute float iR; varying float vFd;'} attribute vec4 aC; attribute vec3 iT, iB, iH; attribute vec3 iG; attribute vec4 iY; varying vec3 vGl; uniform float uT; float hdA(float y){ return iY.x * (smoothstep(iY.w - .05, iY.w + .05, y) * .80 + smoothstep(iY.w - .42, iY.w - .06, y) * .20); }   varying vec3 vC; varying float vAo; varying float vPid; varying vec3 vOp; varying float vR;`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        float hA = hdA(position.y)${seat ? ' * (1. - max(aH.x, aH.y))' : ''}, hC = cos(hA), hS = sin(hA); objectNormal = vec3(objectNormal.x * hC + objectNormal.z * hS, objectNormal.y, objectNormal.z * hC - objectNormal.x * hS);`).replace('#include <begin_vertex>', `vec3 transformed = position; vR = iR; ${seat ? '' : 'vFd = max(0., -iG.x);'} vGl = iG * pow(clamp(normal.z * .92 - normal.y * .12 + .22, 0., 1.), 1.5) * smoothstep(-.25, .30, position.z) * smoothstep(.45, .85, position.y); { vec3 ip = instanceMatrix[3].xyz;   } vAo = aC.a; vPid = aP; vOp = position; vec3 sk = pow(aC.rgb, vec3(2.2)); sk = mix(vec3(dot(sk, vec3(.33))), sk, .80) * vec3(1.30, 1.36, 1.44); vC = aP < .5 ? sk * mix(vec3(1.), vec3(.86,.80,.74), fract(iR * 7.3)) : aP < 1.5 ? iT : aP < 2.5 ? iB : aP < 3.5 ? vec3(.55,.54,.52) * (fract(iR * 3.1) > .5 ? 1. : .12) : aP < 4.5 ? iH : aP < 5.5 ? vec3(.82,.84,.86) : iB * .8 + .03;
+        ${seat ? `float up = smoothstep(.62, 1.35, position.y); float hd = smoothstep(1.12, 1.22, position.y); float a = uT * (.5 + fract(iR * 5.) * .4) + iR * 40.; transformed.x += sin(a) * .010 * up + sin(a * .37) * .02 * hd; transformed.z += sin(a * .7 + 1.) * .008 * up + sin(a * .23) * .014 * hd; transformed.y += sin(a * 1.9) * .002 * up; transformed = mix(transformed, position, max(aH.x, aH.y)); transformed += iL.xyz * aH.x + iQ * aH.y;` : ''} { vec2 q = transformed.xz - iY.yz; transformed.xz = iY.yz + vec2(q.x * hC + q.y * hS, q.y * hC - q.x * hS); }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vC; varying float vAo; varying float vPid; varying vec3 vOp; varying float vR;  varying vec3 vGl; ${seat ? '' : 'varying float vFd;'}
       float fold = 0.;
       float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 a = vec4(0., 57., 113., 170.) + dot(i, vec3(1., 57., 113.)); vec4 b = fract(sin(a) * 43758.5453), c = fract(sin(a + 1.) * 43758.5453); vec4 m = mix(b, c, f.x); return mix(mix(m.x, m.y, f.y), mix(m.z, m.w, f.y), f.z); }
@@ -959,10 +1007,10 @@ const WORLD = {
         if (vPid > 3.5 && vPid < 4.5) { float st = n3(vec3(atan(vOp.x, vOp.z + .03) * 26., vOp.y * 7., vR * 20.)); cc *= mix(.62, 1.35, st); }
         diffuseColor.rgb = cc * wv;`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n if (vPid > .5 && vPid < 2.5) { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float dt = dot(dx, r1), far = smoothstep(7., 3., length(vViewPosition)); vec3 gr = sign(dt) * (dFdx(fold) * r1 + dFdy(fold) * r2) * .016 * far; normal = normalize(max(abs(dt), 1e-12) * normal - gr); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPid > 3.5 && vPid < 4.5 ? .48 : vPid < .5 ? .55 : .9;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n float aoV = clamp(vAo, 0., 1.); float ao = mix(.22, 1., aoV * aoV) * mix(.55, 1., smoothstep(0., .9, vOp.y)); { vec3 b = max(diffuseColor.rgb, vec3(.001)); vec3 ir = reflectedLight.indirectDiffuse / b; ir = mix(ir, vec3(dot(ir, vec3(.3, .5, .2))) * vec3(1.06, 1., .93), .6); reflectedLight.indirectDiffuse = b * (ir + vec3(.17, .16, .15)) * ao; } reflectedLight.indirectSpecular *= ao * ao; reflectedLight.indirectDiffuse += clamp(diffuseColor.rgb, 0., 1.) * max(vGl, vec3(0.)) * mix(.45, 1., aoV);`).replace('#include <opaque_fragment>', '/* 輪郭の1点だけが光る現象の防止 */ outgoingLight = clamp(outgoingLight, vec3(0.), vec3(.9));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'ppl' + seat; return m; };
     /* 台を見て歩く人は、同じ体を別々に動かせるように複製する */
-    for (const [k, q] of [['w_m1b', 'w_m1'], ['w_m1c', 'w_m1'], ['w_f1b', 'w_f1'], ['w_f1c', 'w_f1'], ['w_st2b', 'w_st2'], ['w_st2c', 'w_st2'], ['w_m1d', 'w_m1'], ['w_f1d', 'w_f1'], ['w_st2d', 'w_st2'], ['w_m1e', 'w_m1']]) { P.geo[k] = P.geo[q].clone(); P.fr[k] = P.fr[q]; }
+    for (const [k, q] of [['w_m1b', 'w_m1'], ['w_m1c', 'w_m1'], ['w_f1b', 'w_f1'], ['w_f1c', 'w_f1'], ['w_st2b', 'w_st2'], ['w_st2c', 'w_st2'], ['w_m1d', 'w_m1'], ['w_f1d', 'w_f1'], ['w_st2d', 'w_st2'], ['w_m1e', 'w_m1'], /* 開店前の列のうしろの方に並ぶ人 */ ['q_m1', 'w_m1'], ['q_f1', 'w_f1'], ['q_st2', 'w_st2']]) { P.geo[k] = P.geo[q].clone(); P.fr[k] = P.fr[q]; }
     P.seatMat = mat(true); P.walkMat = mat(false); P.inst = {};
-    const mk = (k, n, mt) => { const g = P.geo[k]; for (const [a, s] of [['iT', 3], ['iB', 3], ['iH', 3], ['iR', 1], ['iG', 3], ['iL', 4], ['iQ', 3]]) g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(n * s), s)); const o = new THREE.InstancedMesh(g, mt, n); o.frustumCulled = false; o.count = 0; this.scene.add(o); return P.inst[k] = o; };
-    for (const k in P.geo) mk(k, k[0] === 's' && k[1] === '_' ? 14 : k[0] === 'p' ? 6 : 2, k[0] === 's' && k[1] === '_' || k[0] === 'p' ? P.seatMat : P.walkMat);
+    const mk = (k, n, mt) => { const g = P.geo[k]; /* 首の位置：頭のてっぺんから測る */ { const p = g.attributes.position; let top = 0, x = 0, z = 0, c = 0; for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i)); for (let i = 0; i < p.count; i++) if (p.getY(i) > top - .13) { x += p.getX(i); z += p.getZ(i); c++; } g.userData.neck = [0, x / c, z / c, top - .25]; } for (const [a, s] of [['iT', 3], ['iB', 3], ['iH', 3], ['iR', 1], ['iG', 3], ['iL', 4], ['iQ', 3], ['iY', 4]]) g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(n * s), s)); const o = new THREE.InstancedMesh(g, mt, n); o.frustumCulled = false; o.count = 0; this.scene.add(o); return P.inst[k] = o; };
+    for (const k in P.geo) mk(k, k[0] === 's' && k[1] === '_' ? 14 : k[0] === 'p' ? 6 : k[0] === 'q' ? 14 : 2, k[0] === 's' && k[1] === '_' || k[0] === 'p' ? P.seatMat : P.walkMat);
     /* 店員（カウンター）と、立って見ているお客さん */
     this.setPerson('t_st1', 0, 6.42, 0, .15, -Math.PI / 2, STAFF); P.inst.t_st1.count = 1;
     P.walk = [
@@ -974,7 +1022,7 @@ const WORLD = {
     this.setPerson('t_m2', 0, -7.0, 0, .0, 0, dress(9)); P.inst.t_m2.count = 0;
   },
   _m: new THREE.Matrix4(), _q: new THREE.Quaternion(), _e: new THREE.Euler(), _v: new THREE.Vector3(), _s: new THREE.Vector3(),
-  setPerson(k, i, x, y, z, ry, c, sc) { const o = this.people.inst[k], g = o.geometry.attributes; o.setMatrixAt(i, this._m.compose(this._v.set(x, y, z), this._q.setFromEuler(this._e.set(0, ry, 0)), this._s.setScalar(sc || 1))); o.instanceMatrix.needsUpdate = true; if (c) { g.iT.setXYZ(i, ...c.t); g.iB.setXYZ(i, ...c.b); g.iH.setXYZ(i, ...c.h); g.iR.setX(i, c.r); if (g.iL) { g.iL.setXYZW(i, 0, 0, 0, c.r); g.iQ.setXYZ(i, 0, 0, 0); g.iL.needsUpdate = g.iQ.needsUpdate = true; } const q = c.g || [0, 0, 0]; g.iG.setXYZ(i, q[0], q[1], q[2]); for (const a of ['iT', 'iB', 'iH', 'iR', 'iG']) g[a].needsUpdate = true; } },
+  setPerson(k, i, x, y, z, ry, c, sc) { const o = this.people.inst[k], g = o.geometry.attributes; o.setMatrixAt(i, this._m.compose(this._v.set(x, y, z), this._q.setFromEuler(this._e.set(0, ry, 0)), this._s.setScalar(sc || 1))); o.instanceMatrix.needsUpdate = true; if (c) { g.iT.setXYZ(i, ...c.t); g.iB.setXYZ(i, ...c.b); g.iH.setXYZ(i, ...c.h); g.iR.setX(i, c.r); if (g.iL) { g.iL.setXYZW(i, 0, 0, 0, c.r); g.iQ.setXYZ(i, 0, 0, 0); g.iL.needsUpdate = g.iQ.needsUpdate = true; } const q = c.g || [0, 0, 0]; g.iG.setXYZ(i, q[0], q[1], q[2]); g.iY.setXYZW(i, ...o.geometry.userData.neck); for (const a of ['iT', 'iB', 'iH', 'iR', 'iG', 'iY']) g[a].needsUpdate = true; } },
   /* 座っている人の並べ直し（台の空き・入れかわりに合わせる） */
   seatPeople() {
     const P = this.people; P.dirty = false; const SK = ['s_m1', 's_m3', 's_f1', 's_m2', 's_m4', 's_f2'], PK = ['p_m1', 'p_m3', 'p_f1', 'p_m4'], n = {}; [...SK, ...PK].forEach(k => { n[k] = 0; });
@@ -1086,7 +1134,7 @@ const WORLD = {
   /* 立ち止まって見おわった時：この台に決めるか、次を見るか */
   decide(w) {
     const m = w.m; if (w.st === 'line') { w.stop = .2; return; } if (w.st === 'out') { this.leave(w); return; } if (w.sit) { const a = w.a - Math.atan2(m.x - w.x, 0); if (!this.free(w.sit) || !CROWD.run() || S.min > 1335) { w.sit = null; this.browse(w); } else if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < .25) { w.tr = { t: 0, up: false, x0: w.x, x1: m.cx + m.d * .015 }; } return; }
-    w.nl++; if (m && m !== w.old && this.slimOk(w, m) && CROWD.run() && this.free(m) && !this.resv(m) && S.min < 1320) { const n = HALL.need(); if (rnd() < (w.mv ? .6 : n > 3 ? .5 : clamp(.07 + n * .1, 0, .4))) { w.sit = m; const [, x, z] = this.spot(m); w.q = [[x, z]]; w.bt = 0; w.bd = 99; return; } }
+    w.nl++; if (m && m !== w.old && this.slimOk(w, m) && CROWD.run() && this.free(m) && !this.resv(m) && S.min < 1320) { const n = HALL.need(); if (rnd() < (HALL.zone(m) ? .85 : w.mv ? .6 : n > 3 ? .5 : clamp(.07 + n * .1, 0, .4))) { w.sit = m; const [, x, z] = this.spot(m); w.q = [[x, z]]; w.bt = 0; w.bd = 99; return; } }
     if (w.nl > 9 && !w.mv && rnd() < .15) { this.leave(w); return; } this.browse(w);
   },
   slimOk(w, m) { return Math.abs(w.z - m.z) < .5 && this.aisle(m) === this.zone(w.x); },
@@ -1094,17 +1142,17 @@ const WORLD = {
   wall(x, z) { const r = .2; for (const b of this.wb || (this.wb = PLAYER.boxes().filter(b => b[1] < 7.45 || b[3] < 10))) if (x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r) return true; return z > 7.45 && z < 7.95 && this.doorK < .4 && x > this.L.door.x0 - .2 && x < this.L.door.x1 + .2; },
   shift(w, dx, dz) { if (w.gh > 0 && w.bg > 1 || !this.wall(w.x + dx, w.z + dz) || this.wall(w.x, w.z)) { w.x += dx; w.z += dz; } else if (!this.wall(w.x + dx, w.z)) w.x += dx; else if (!this.wall(w.x, w.z + dz)) w.z += dz; },
   walkers(dt, px, pz) {
-    const P = this.people, W = P.walk, open = S.min < CLOSE && (S.min >= OPEN || MORN.on || MODE === 'title'); if (!open) { if (!P.shut) { P.shut = true; for (const w of W) { if (w.br) this.offWalk(w); P.inst[w.k].count = 0; } } this.shW.count = 0; return; } if (P.shut) { this.openWalk(); P.inst[W[0].k].count = 1; }
+    const P = this.people, W = P.walk, open = S.min < CLOSE && (S.min >= OPEN || MORN.on || MODE === 'title'); if (!open) { if (!P.shut) { P.shut = true; for (const w of W) { if (w.br) this.offWalk(w); P.inst[w.k].count = 0; } MORN.draw(); } this.shW.count = 0; return; } if (P.shut) { this.openWalk(); P.inst[W[0].k].count = 1; }
     this.flow(dt); const n = Math.ceil(dt / .06); for (let i = 0; i < n; i++) this.stepWalk(dt / n, px, pz); this.shW.count = W.length;
     W.forEach((w, i) => { if (w.st === 'off') { this.shW.setMatrixAt(i, this._m.makeScale(0, 0, 0)); return; }
       /* 立ち止まっている人と、うしろの見えない人は、体の形を作り直さない */ const c = this.cam, bx = w.x - c.position.x, bz = w.z - c.position.z, e = c.matrixWorld.elements, back = bx * e[8] + bz * e[10] > 1.2; if (w.g > .01) w.rest = false; if (!w.rest && !back) { this.poseWalk(w); w.rest = w.g <= .01; }
       const y = w.tr ? -.40 * smooth(w.tr.up ? 1 - w.tr.t : w.tr.t) : 0; this.setPerson(w.k, 0, w.x, y, w.z, w.a, null, w.sc); if (w.fd !== w.fd0) { w.fd0 = w.fd; const a = P.inst[w.k].geometry.attributes.iG; a.setXYZ(0, -(w.fd || 0), 0, 0); a.needsUpdate = true; }
-      const k = (w.tr ? .6 : 1) * (1 - (w.fd || 0)); this.shW.setMatrixAt(i, this._m.compose(this._v.set(w.x, .005, w.z), this._q.setFromEuler(this._e.set(0, w.a, 0)), this._s.set(.80 * k, 1, 1.05 * k))); }); this.shW.instanceMatrix.needsUpdate = true;
+      const k = (w.tr ? .6 : 1) * (1 - (w.fd || 0)); this.shW.setMatrixAt(i, this._m.compose(this._v.set(w.x, .005, w.z), this._q.setFromEuler(this._e.set(0, w.a, 0)), this._s.set(.80 * k, 1, 1.05 * k))); }); MORN.draw(); this.shW.instanceMatrix.needsUpdate = true;
   },
   stepWalk(dt, px, pz) {
     const P = this.people, W = P.walk, X = this.LX, slim = this.slim;
     for (const w of W) {
-      if (w.st === 'off') continue;
+      if (w.st === 'off' || w.st === 'line') continue;   // 列の人は MORN が動かす
       /* 座る・立つ途中 */
       if (w.tr) { const t = w.tr; t.t = Math.min(1, t.t + dt / .6); w.x = lerp(t.x0, t.x1, smooth(t.t)); w.g = 0; if (!t.up && t.t < 1 && !this.free(w.sit)) { w.tr = { t: 1 - t.t, up: true, x0: t.x1, x1: t.x0 }; w.sit = null; continue; } if (t.t < 1) continue; w.tr = null; if (!t.up) { const m = w.sit; m.occ = { v: w.v, f: w.fm ? 1 : 0, from: m.diff, budget: 350 + rnd() * 1600 * (TYPES[m.type].slot ? 1 : 3) }; P.dirty = true; this.offWalk(w); continue; } }
       if (w.br) w.fd = w.st === 'browse' ? 0 : clamp(Math.max(-12.1 - w.x, w.x - 14.1) / 1.2, 0, 1);
@@ -1140,7 +1188,7 @@ const WORLD = {
       /* 島や壁に入りこんでいたら、通路へ戻す */ if (w.gh <= 0 && this.wall(w.x, w.z)) { if (Math.abs(w.z) < 4.15) w.x += Math.sign(X[this.zone(w.x + (w.x < .5 ? 0 : .5))] - w.x) * dt * .6; else if (Math.abs(w.z) < 4.4) w.z += Math.sign(w.z) * dt * .6; }
     }
     /* 重なった時だけ、まっすぐ離す（止まっている人は動かさない） */
-    for (let i = 0; i < W.length; i++) for (let j = i + 1; j < W.length; j++) { const a = W[i], b = W[j]; if (a.st === 'off' || b.st === 'off' || slim(a) || slim(b) || a.tr || b.tr || a.gh > 0 || b.gh > 0) continue; const ex = a.x - b.x, ez = a.z - b.z, d = Math.hypot(ex, ez); if (d > .46 || d < .01) continue; const ma = a.g > .1, mb = b.g > .1, still = !ma && !mb, fa = ma || still ? 1 : 0, fb = mb || still ? 1 : 0, k = Math.min(dt * .8, .46 - d) / d / (fa + fb); this.shift(a, ex * k * fa, ez * k * fa); this.shift(b, -ex * k * fb, -ez * k * fb); }
+    for (let i = 0; i < W.length; i++) for (let j = i + 1; j < W.length; j++) { const a = W[i], b = W[j]; if (a.st === 'off' || b.st === 'off' || a.st === 'line' || b.st === 'line' || slim(a) || slim(b) || a.tr || b.tr || a.gh > 0 || b.gh > 0) continue; const ex = a.x - b.x, ez = a.z - b.z, d = Math.hypot(ex, ez); if (d > .46 || d < .01) continue; const ma = a.g > .1, mb = b.g > .1, still = !ma && !mb, fa = ma || still ? 1 : 0, fb = mb || still ? 1 : 0, k = Math.min(dt * .8, .46 - d) / d / (fa + fb); this.shift(a, ex * k * fa, ez * k * fa); this.shift(b, -ex * k * fb, -ez * k * fb); }
   },
   /* 歩くコマ（16コマ）をなめらかにつなぐ。止まる時は、左右の足がすれ違う2コマ（1と9）から作った立ち姿へ寄せる */
   poseWalk(w) {
@@ -1337,8 +1385,31 @@ const VEND = {
   },
   buy(r, c) {
     if (this.drop) return; const d = VROW[this.at][r][c], q = DRINK[d], k = this.at * 27 + r * 9 + c; if (this.sold(this.at, r, c)) { this.say(`${q.n}は売り切れ…`); SND.beep('ng'); return; } if (S.cash < q.y) { this.say(`お金が足りない（${q.y}円）`); SND.beep('ng'); return; } if (S.hp > 98) { this.say('いまは、のどが渇いていない'); SND.beep('ng'); return; }
-    S.cash -= q.y; const up = Math.min(100 - S.hp, q.hp); S.hp += up; LIFE.warn = S.hp > 30 ? 0 : LIFE.warn; store(); UI.hud(); SND.beep('ok'); setTimeout(() => SND.beep('drop'), 260); if (navigator.vibrate) navigator.vibrate(12);
+    S.cash -= q.y; const up = Math.min(100 - S.hp, q.hp); S.hp += up; LIFE.warn = Math.min(LIFE.warn, LIFE.lv()); store(); UI.hud(); SND.beep('ok'); setTimeout(() => SND.beep('drop'), 260); if (navigator.vibrate) navigator.vibrate(12);
     const o = this.cans[q.s], n = o.count - 1, a = o.geometry.attributes.aU; a.setXY(n, d % 6, d < 6 ? 1 : 0); a.needsUpdate = true; this.drop = { s: q.s, t: 0 }; this.say(`${q.n}を飲んだ！ 体力+${Math.round(up)}`);
+  }
+};
+
+/* ============================================================
+ * 06b2. ペカった台の方を見る人（近くの一部の人だけ。慣れていない人ほど見る）
+ * ============================================================ */
+const GAZE = {
+  L: [], R: 4.2,
+  /* v: 見た目の番号。同じ人はいつも同じ性格（3割が、すぐ見てしまう人） */
+  curious: (v) => { const q = seeded(v * 17 + 3)(); return q < .3 ? .85 : q < .55 ? .35 : .05; },
+  /* 台 m がペカった */
+  peka(m) {
+    if (!WORLD.ready || MODE !== 'hall' && MODE !== 'seat' || S.min >= CLOSE) return; const P = WORLD.people, l = WORLD.aisle(m), x = m.x + m.d * .1, z = m.z;
+    for (const q of HALL.ms) { if (q === m || !q.occ || !q.st || WORLD.aisle(q) !== l) continue; const d = Math.hypot(q.cx - x, q.z - z); if (d > this.R || rnd() > this.curious(q.occ.v) * (d < 2.4 ? 1 : .65) * (q.bonus ? .4 : 1)) continue; this.add({ m: q, o: q.occ, x, z }, d); }
+    for (const w of P.walk) { if (w.st === 'off' || w.st === 'line' || w.tr || WORLD.zone(w.x) !== l || Math.abs(w.z) > 5.2) continue; const d = Math.hypot(w.x - x, w.z - z); if (d > this.R + .8 || !w.br || rnd() > .25 + this.curious(w.v) * .7) continue; this.add({ w, x, z }, d); }
+  },
+  add(e, d) { if (this.L.some(q => e.m ? q.m === e.m : q.w === e.w)) return; e.t = -.25 - rnd() * .8 - d * .06; e.d = 1.5 + rnd() * 1.3; e.y = 0; this.L.push(e); },
+  update(dt) {
+    for (let i = this.L.length - 1; i >= 0; i--) {
+      const e = this.L[i], w = e.w, m = e.m; e.t += dt; const a = w ? WORLD.people.inst[w.k].geometry.attributes.iY : m.st && m.st[0].iY, k = w ? 0 : m.st ? m.st[1] : 0; if (!a || (w ? w.st === 'off' || w.tr : m.occ !== e.o) || e.t > e.d + .6) { if (a && (w || m.occ === e.o || !m.occ)) { a.setX(k, 0); a.needsUpdate = true; } this.L.splice(i, 1); continue; }
+      const px = w ? w.x : m.cx, pz = w ? w.z : m.z, ry = w ? w.a : -Math.PI / 2 * m.d + m.ca * .3; let r = Math.atan2(e.x - px, e.z - pz) - ry; r = Math.atan2(Math.sin(r), Math.cos(r)); if (Math.abs(r) > 2.3) { if (e.t < 0) { this.L.splice(i, 1); continue; } r = e.r || 0; } e.r = r;
+      const g = smooth(clamp(e.t / .38, 0, 1)) * (1 - smooth(clamp((e.t - e.d) / .55, 0, 1))); a.setX(k, clamp(r, -1.32, 1.32) * g); a.needsUpdate = true;
+    }
   }
 };
 
@@ -1347,9 +1418,11 @@ const VEND = {
  * ============================================================ */
 const LIFE = {
   warn: 0, dead: false, RATE: 100 / 480,      // 何もしなくても8時間で空になる
-  drain(min, k) { S.hp = clamp(S.hp - min * this.RATE * (k || 1), 0, 100); const w = S.hp <= 12 ? 2 : S.hp <= 30 ? 1 : 0; if (w > this.warn) { UI.toast(w > 1 ? '体力がもう限界！ すぐに飲み物を！' : 'のどが渇いてきた…。自販機で何か飲もう'); SND.beep('ng'); } this.warn = w; },
+  /* お知らせの段階。0: 余裕 1: 30以下 2: 20以下（ゲージが赤くなる所） */
+  lv: () => S.hp <= 20 ? 2 : S.hp <= 30 ? 1 : 0,
+  drain(min, k) { S.hp = clamp(S.hp - min * this.RATE * (k || 1), 0, 100); const w = this.lv(); if (w > this.warn) { UI.toast(w > 1 ? '体力がもう限界！ すぐに飲み物を！' : 'のどが渇いてきた…。自販機で何か飲もう'); SND.beep('ng'); } this.warn = w; },
   /* 表示：残りで色が変わる */
-  show() { const p = Math.ceil(S.hp), c = p <= 12 ? 'l2' : p <= 30 ? 'l1' : ''; document.querySelectorAll('.hp').forEach(e => { const k = p + c; if (e.dataset.k === k) return; e.dataset.k = k; e.className = 'hp ' + c; e.querySelector('i').style.width = p + '%'; e.querySelector('b').textContent = p; }); },
+  show() { const p = Math.ceil(S.hp), c = p <= 20 ? 'l2' : p < 50 ? 'l1' : ''; document.querySelectorAll('.hp').forEach(e => { const k = p + c; if (e.dataset.k === k) return; e.dataset.k = k; e.className = 'hp ' + c; e.querySelector('i').style.width = p + '%'; e.querySelector('b').textContent = p; }); },
   check() {
     if (this.dead || S.hp > 0 || UI.open || SEAT.busy || JOB.on || !['hall', 'seat', 'home'].includes(MODE)) return; this.dead = true; VEND.close(); if (SEAT.m) SEAT.leave(true); const a = assets(), hall = a - S.dayStart - S.worked + S.log.reduce((q, l) => q + l.play, 0), best = Math.max(S.best, a), rows = [['生き残った日数', `${S.day}日`], ['最後の資産（貯玉こみ）', fmt(a) + '円'], ['最高資産', fmt(best) + '円'], ['ホールの収支（通算）', sgn(hall) + '円'], ['バイト代（通算）', fmt(S.worktotal) + '円'], ['まわした回数', fmt(S.playtotal) + '回転']];
     /* 結果を見ている間に閉じても、次は最初から。設定だけ引きつぐ */
@@ -1357,24 +1430,57 @@ const LIFE = {
   }
 };
 const MORN = {
-  on: false, k: 0, n: 0, i: 0, t: 0, called: false,
+  on: false, k: 0, n: 0, i: 0, t: 0, called: false, L: [], GAP: .62, pq: [],
   /* 抽選の人数と番号。同じ日は引き直せない */
   ticket() { if (!S.tick || S.tick.day !== S.day) { const n = 14 + Math.floor(rnd() * 6) + [0, 6, 15][dayInfo(S.day).crowd]; S.tick = { day: S.day, n: n + 1, k: 1 + Math.floor(rnd() * (n + 1)) }; store(); } return S.tick; },
-  /* 店の前に並ぶ。体は12人ぶんなので、残りの人はあとから列に加わる */
-  begin() { const T = S.tick, P = WORLD.people; Object.assign(this, { on: true, k: T.k, n: T.n, i: 0, t: 1.2, called: false, left: T.n - 1, seats: 0 }); if (S.min < OPEN - 3) { LIFE.drain(OPEN - 3 - S.min); S.min = OPEN - 3; } HALL.acc = 0; P.shut = false; P.inst[P.walk[0].k].count = 1; P.walk.forEach(w => { if (w.br) WORLD.offWalk(w); }); const W = shuffle(P.walk.filter(w => w.br), rnd); W.slice(0, this.left).forEach((w, j) => this.join(w, j)); if (dayInfo(S.day).k === 'star') WORLD.wear(this.line()[0], STARV); /* 来店の演者は、列の先頭 */ },
-  X: (j) => .35 - j * .62,
-  join(w, j) { this.left--; const far = j === undefined; if (far) { j = this.line().length; w.x = -13.4; w.fd = 1; } else w.x = this.X(j); w.z = 8.52 + rnd() * .1; w.a = Math.PI / 2; WORLD.wear(w); w.sp += .25; w.st = 'line'; w.ln = 2; w.no = this.sq = (this.sq || 0) + 1; w.q = far ? [[this.X(j), w.z]] : []; },
-  line() { return WORLD.people.walk.filter(w => w.st === 'line').sort((a, b) => a.no - b.no); },
+  /* 列の道。店の入口のすぐ左から左へのび、のぼりの前後で2回おり返す（s: 先頭からの長さ）。返り値は [x, z, 前の向き] */
+  path(s) {
+    const A = 6.82, r1 = .30, B = 6.47, r2 = .50, a1 = Math.PI * r1, a2 = Math.PI * r2, xl = .35 - A; if (s < A) return [.35 - s, 8.45, Math.PI / 2]; s -= A;
+    if (s < a1) { const t = s / r1; return [xl - Math.sin(t) * r1, 8.75 - Math.cos(t) * r1, Math.PI / 2 + t]; } s -= a1; if (s < B) return [xl + s, 9.05, -Math.PI / 2]; s -= B;
+    if (s < a2) { const t = s / r2; return [xl + B + Math.sin(t) * r2, 9.55 - Math.cos(t) * r2, -Math.PI / 2 - t]; } return [xl + B - (s - a2), 10.05, Math.PI / 2];
+  },
+  /* 自分も、番号の所に並ぶ。歩く体は12人ぶんなので、うしろの人は列だけの体で立ち、前が空いたら歩く体に替わる */
+  begin() {
+    const T = S.tick, P = WORLD.people; Object.assign(this, { on: true, k: T.k, n: T.n, t: 1.2, i: 0, called: false, L: [], pq: [] });
+    /* 開店まで待つ間ものどは渇くが、待っているだけで倒れることはない */ if (S.min < OPEN - 3) { const h = S.hp; LIFE.drain(OPEN - 3 - S.min); S.hp = Math.max(S.hp, Math.min(h, 5)); S.min = OPEN - 3; } HALL.acc = 0;
+    P.shut = false; P.inst[P.walk[0].k].count = 1; P.walk.forEach(w => { if (w.br) WORLD.offWalk(w); }); const W = shuffle(P.walk.filter(w => w.br), rnd), Q = shuffle(['q_m1', 'q_f1', 'q_st2', 'q_m1', 'q_f1', 'q_st2', 'q_m1', 'q_f1', 'q_st2', 'q_m1', 'q_f1', 'q_st2'], rnd);
+    for (let i = 0, j = 0; i < T.n; i++) { const e = { s: 0, me: i === T.k - 1, w: null, g: 0, dl: 0, z: (rnd() - .5) * .07 }; if (!e.me) { e.v = Math.floor(rnd() * 1e6); if (j < W.length) this.body(e, W[j]); else e.q = Q[j % Q.length]; if (e.q) { e.look = dress(e.v); e.sc = .97 + (e.v % 7) * .01; } j++; } this.L.push(e); }
+    this.L.forEach((e, i) => { e.s = this.at(i); this.put(e); }); const f = this.L.find(e => e.w); if (dayInfo(S.day).k === 'star' && f) WORLD.wear(f.w, STARV); /* 来店の演者は、列の先頭 */
+    this.P = {}; for (const k of ['q_m1', 'q_f1', 'q_st2']) { this.P[k] = { k, ph: rnd(), g: 0 }; WORLD.poseWalk(this.P[k]); }
+    const me = this.L[T.k - 1], p = this.path(me.s); Object.assign(PLAYER, { x: p[0], z: p[1], yaw: p[2] - Math.PI, pitch: -.02, vx: 0, vz: 0 }); this.ha = p[2];
+  },
+  /* 自分の前だけ、少し間をあける（前の人で目の前がふさがらないように） */
+  at(i) { const m = this.L.findIndex(e => e.me); return i * this.GAP + (m > 0 && i >= m ? .28 : 0); },
+  body(e, w) { e.q = null; e.w = w; const p = this.path(e.s); w.x = p[0]; w.z = p[1]; w.a = p[2]; WORLD.wear(w, e.v); w.sp += .25; w.st = 'line'; w.ln = 2; w.fd = 0; w.ph = rnd(); },
+  put(e) { const p = this.path(e.s); e.x = p[0]; e.y = p[1] + (e.me ? 0 : e.z); e.a = p[2]; if (e.w) { e.w.x = e.x; e.w.z = e.y; e.w.a = e.a; } },
+  /* 自分が列の中にいるか、列から店の中へ歩いている途中（自由には歩けない） */
+  hold() { return this.on && (!this.called || this.pq.length > 0); },
   /* まだ入れない（開店前か、自分の番の前） */
   lock() { return this.on && !this.called; },
-  stop() { if (!this.on) return; this.on = false; WORLD.people.walk.forEach(w => { if (w.st === 'line') WORLD.offWalk(w); }); },
+  stop() { if (!this.on) return; this.on = false; this.L = []; this.pq = []; WORLD.people.walk.forEach(w => { if (w.st === 'line') WORLD.offWalk(w); }); this.draw(); },
   /* 列が進まない場面（龍哮を打っている間など）でも、30分たてばみんな入ったことにする */
-  late() { if (this.on && S.min > OPEN + 30) { this.stop(); HALL.fill(); WORLD.people.dirty = true; } },
+  late() { if (this.on && this.called && !this.pq.length && S.min > OPEN + 30) { this.stop(); HALL.fill(); WORLD.people.dirty = true; } },
   step(dt) {
-    const L = this.line(); L.forEach((w, j) => { const x = this.X(j); if (Math.abs((w.q.length ? w.q[0][0] : w.x) - x) > .1) { w.q = [[x, w.z]]; w.stop = 0; } }); if (this.left > 0) { const o = WORLD.people.walk.find(w => w.br && w.st === 'off'); if (o) this.join(o); }
-    if (S.min < OPEN) return; if ((this.t -= dt) > 0) return;
-    if (!this.called && this.i >= this.k - 1) { this.called = true; this.i = Math.max(this.i, this.k); this.t = 2.6; UI.toast(`${this.k}番の方、どうぞ！ 入店できます`); SND.beep('ok'); return; }
-    const w = L.find(q => q.x > -6.8); if (!w) { if (!L.length && this.left <= 0) { this.on = false; WORLD.ft = 6; } return; } this.t = 1.15 + rnd() * .4; this.i++; this.enter(w);
+    const L = this.L; if (!L.length) { if (this.pq.length) return; this.on = false; WORLD.ft = 6; return; }
+    /* 前から順に、少しずつ遅れて進む */
+    for (let i = 0; i < L.length; i++) {
+      const e = L[i], ts = this.at(i), d = e.s - ts; if (d > .02) { if ((e.dl += dt) > (e.q ? .5 : Math.min(i, 12) * .04)) { const v = clamp(Math.min(d, dt * 1.05 * clamp(d / .2, .35, 1)), 0, i ? Math.max(0, e.s - L[i - 1].s - this.GAP * .86) : 9); e.s -= v; e.g = Math.min(1, e.g + dt * 7); if (e.w) e.w.ph += v / 1.32; this.put(e); } } else { e.dl = 0; e.g = Math.max(0, e.g - dt * 6); } if (e.w) { e.w.g = e.g; e.w.stop = .2; e.w.q = []; }
+    }
+    /* 歩く体が空いたら、列の前の方の人から替わる */
+    const o = WORLD.people.walk.filter(w => w.br && w.st === 'off'); for (const w of o) { const e = L.find((q, i) => q.q && (i === 0 || w.k.startsWith('w' + q.q.slice(1)))); if (e) { const g = e.g; this.body(e, w); w.g = g; } }
+    if (S.min < OPEN || (this.t -= dt) > 0) return; const e = L[0]; if (e.s > .12) return;
+    if (e.me) { this.i++; this.called = true; L.shift(); this.pq = [[1.5, 8.5], [2.55, 8.25], [2.7, 7.4], [2.7, 6.3]]; this.t = 1.9; UI.toast(`${this.k}番の方、どうぞ！`); SND.beep('ok'); return; }
+    if (!e.w) return; this.i++; L.shift(); this.t = 1.15 + rnd() * .4; this.enter(e.w);
+  },
+  /* 自分の動き。見回すのは自由で、曲がり角では体の向きに合わせて視線も回る */
+  me(dt) {
+    const P = PLAYER; let v = 0, a = this.ha; if (!this.called) { const e = this.L.find(q => q.me); if (!e) return; const d = Math.hypot(e.x - P.x, e.y - P.z); v = d / Math.max(dt, .001); P.x = e.x; P.z = e.y; a = e.a; } else { const q = this.pq[0], dx = q[0] - P.x, dz = q[1] - P.z, d = Math.hypot(dx, dz), m = Math.min(d, dt * 1.25); v = 1.25; if (d > .001) { P.x += dx / d * m; P.z += dz / d * m; a = Math.atan2(dx, dz); } if (d < .06) { this.pq.shift(); if (!this.pq.length) UI.toast('入店！ ここからは自由に歩けます'); } }
+    let r = a - this.ha; r = Math.atan2(Math.sin(r), Math.cos(r)); r *= 1 - Math.exp(-dt * 5); this.ha += r; P.yaw += r; P.vx = P.vz = 0; return Math.min(v, 1.3);
+  },
+  /* 列だけの体を描く */
+  draw() {
+    const I = WORLD.people.inst, n = { q_m1: 0, q_f1: 0, q_st2: 0 }, W = WORLD.people.walk.length; let c = 0; for (const e of this.L) { if (!e.q || n[e.q] >= 14) continue; const i = n[e.q]++; WORLD.setPerson(e.q, i, e.x, 0, e.y, e.a, e.look, e.sc); const p = this.P[e.q]; p.g2 = Math.max(p.g2 || 0, e.g); WORLD.shW.setMatrixAt(W + c++, WORLD._m.compose(WORLD._v.set(e.x, .005, e.y), WORLD._q.setFromEuler(WORLD._e.set(0, e.a, 0)), WORLD._s.set(.8, 1, 1.05))); }
+    for (const k in n) { I[k].count = n[k]; const p = this.P && this.P[k]; if (!p) continue; const g = p.g2 || 0; p.g2 = 0; if (n[k] && (g > .01 || p.g > .01)) { p.g = g; p.ph += g * .016; WORLD.poseWalk(p); } } WORLD.shW.count = W + c;
   },
   /* 1人入店。台を決めている人はまっすぐ座りに行き、残りは見て回る */
   enter(w) {
@@ -1440,7 +1546,7 @@ const SND = {
   },
   pan(x, z) { const P = PLAYER, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz) || 1; return clamp((dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw)) / d * .8, -1, 1); },
   /* 短い合成音（ボタンなど） */
-  beep(k) { const c = this.ctx; if (!c || c.state !== 'running') return; const T = { ui: [[880, 0, .05, .05]], ok: [[660, 0, .08, .07], [990, .07, .14, .07]], ng: [[220, 0, .16, .08], [180, .1, .2, .08]], cash: [[1319, 0, .07, .06], [1760, .06, .07, .06], [2093, .12, .25, .06]], add: [[180, 0, .05, .12]], perfect: [[1047, 0, .09, .07], [1319, .08, .09, .07], [1568, .16, .09, .07], [2093, .24, .3, .07]], door: [[784, 0, .3, .05], [622, .28, .5, .05]], tick: [[1500, 0, .03, .04]], drop: [[120, 0, .10, .30], [74, .06, .16, .30], [210, .20, .05, .12]], over: [[392, 0, .35, .07], [330, .3, .35, .07], [262, .6, .9, .08]] }[k]; if (!T) return; for (const [f, t, d, v] of T) { const o = c.createOscillator(), g = c.createGain(), a = c.currentTime + t; o.type = k === 'ng' ? 'sawtooth' : 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(v, a + .006); g.gain.exponentialRampToValueAtTime(.0001, a + d); o.connect(g); g.connect(this.sfx); o.start(a); o.stop(a + d + .02); } },
+  beep(k) { const c = this.ctx; if (!c || c.state !== 'running') return; const T = { ui: [[880, 0, .05, .05]], ok: [[660, 0, .08, .07], [990, .07, .14, .07]], ng: [[220, 0, .16, .08], [180, .1, .2, .08]], cash: [[1319, 0, .07, .06], [1760, .06, .07, .06], [2093, .12, .25, .06]], add: [[180, 0, .05, .12]], perfect: [[1047, 0, .09, .07], [1319, .08, .09, .07], [1568, .16, .09, .07], [2093, .24, .3, .07]], door: [[784, 0, .3, .05], [622, .28, .5, .05]], perfect2: [[1047, 0, .08, .07], [1319, .07, .08, .07], [1568, .14, .08, .07], [2093, .21, .16, .07], [1568, .33, .08, .06], [2093, .40, .10, .07], [2637, .48, .45, .07]], tick: [[1500, 0, .03, .04]], drop: [[120, 0, .10, .30], [74, .06, .16, .30], [210, .20, .05, .12]], over: [[392, 0, .35, .07], [330, .3, .35, .07], [262, .6, .9, .08]] }[k]; if (!T) return; for (const [f, t, d, v] of T) { const o = c.createOscillator(), g = c.createGain(), a = c.currentTime + t; o.type = k === 'ng' ? 'sawtooth' : 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(v, a + .006); g.gain.exponentialRampToValueAtTime(.0001, a + d); o.connect(g); g.connect(this.sfx); o.start(a); o.stop(a + d + .02); } },
   /* 台までの距離で決まる大きさ。真ん前（1.1m）で、これまでの約3倍 */
   dist: (m) => Math.hypot(m.x - PLAYER.x, m.z - PLAYER.z),
   seV(d) { return d > 6.5 ? 0 : 1.4 / (1 + (d / 1.1) ** 2) * smooth((6.5 - d) / 2); },
@@ -1484,11 +1590,55 @@ const SND = {
   /* 曲は4つまで覚えておく */
   songs(n) { const u = this.su = [n, ...(this.su || []).filter(x => x !== n)]; while (u.length > 4) { const k = u.pop(); delete this.re.songs[k]; } },
   update(dt) {
-    const c = this.ctx; if (!c) return; if (c.state === 'running') this.tune(); const hall = MODE === 'hall', seat = MODE === 'seat', inside = PLAYER.z < 7.7, now = c.currentTime; const want = (hall ? (inside ? 1 : .30) : seat ? .34 : MODE === 'home' ? .16 : 0) * this.bgv * (S.min < CLOSE ? 1 : .12); this.amb.gain.setTargetAtTime(want, now, .35); this.muf.frequency.setTargetAtTime(hall && inside ? 11000 : seat ? 2600 : 700, now, .3);
+    const c = this.ctx; if (!c) return; if (c.state === 'running') this.tune(); const hall = MODE === 'hall', seat = MODE === 'seat', inside = PLAYER.z < 7.7, now = c.currentTime;
+    /* 外：ガラスごしに、こもった店内の音がもれる。ドアが開くと、大きくはっきり聞こえる（ドアから離れるほど小さい） */
+    const D = WORLD.L && WORLD.L.door, far = D ? Math.hypot(PLAYER.x - (D.x0 + D.x1) / 2, PLAYER.z - D.z) : 9, nearD = clamp(1.15 - far / 9, .45, 1), op = hall && !inside && S.min >= OPEN ? smooth(WORLD.doorK || 0) * nearD : 0, shut = S.min < OPEN ? .4 : 1;
+    const want = (hall ? (inside ? 1 : lerp(.55 * nearD * shut, .95, op)) : seat ? .34 : MODE === 'home' ? .16 : 0) * this.bgv * (S.min < CLOSE ? 1 : .12); this.amb.gain.setTargetAtTime(want, now, hall && !inside ? .18 : .35); this.muf.frequency.setTargetAtTime(hall && inside ? 11000 : hall ? 900 + 6600 * op * op : seat ? 2600 : 700, now, hall && !inside ? .12 : .3);
     /* 目の前の台の音。座っている時は、まわりの台の音を少しこもらせて控えめに鳴らす */
-    const nw = (hall || seat) && inside && S.min < CLOSE ? this.bgv * (seat ? .47 : 1.8) : 0; if (nw !== this.nw) { this.nw = nw; this.nb.gain.setTargetAtTime(nw, now, hall ? .12 : .05); this.nf.frequency.setTargetAtTime(seat ? 5200 : 20000, now, .1); } if (c.state === 'running') { this.music((hall || seat) && inside); this.hum(); }
+    const leak = hall && !inside && S.min >= OPEN, nw = (hall || seat) && (inside || leak) && S.min < CLOSE ? Math.round(this.bgv * (seat ? .47 : leak ? .5 + 1.0 * op : 1.8) * 50) / 50 : 0; if (nw !== this.nw) { this.nw = nw; this.nb.gain.setTargetAtTime(nw, now, hall ? .12 : .05); } const nq = seat ? 5200 : leak ? Math.round((1000 + 7000 * op * op) / 200) * 200 : 20000; if (nq !== this.nq) { this.nq = nq; this.nf.frequency.setTargetAtTime(nq, now, .1); } if (c.state === 'running') { this.music((hall || seat) && (inside || leak)); this.hum(); }
   }
 };
+
+/* ============================================================
+ * 07b. 店内アナウンス（チャイムは自作の音、声はスマホ・ブラウザの読み上げ機能）
+ * ============================================================ */
+const PA = {
+  t: 14, gap: 0, last: -1, day: 0, done: {}, hot: new Set(), timer: 0, ready: false,
+  LINES: [
+    'いらっしゃいませ。本日も、クロードへご来店いただきまして、誠にありがとうございます。',
+    '貴重品や、カードの取り忘れには、くれぐれもご注意くださいませ。',
+    'お席を離れる際は、貴重品をお持ちになって、お近くの係員までお声がけくださいませ。',
+    'お車に、お子様を残してのご遊技は、固くお断りいたします。',
+    'パチンコ・パチスロは、適度に楽しむ遊びです。のめり込みに、ご注意くださいませ。',
+    'まだまだ、チャンス台がございます。どうぞごゆっくり、お楽しみくださいませ。',
+    'ただいま店内、大変盛り上がっております。お好みの台で、ごゆっくりお楽しみくださいませ。'
+  ],
+  ok: () => S.set.pa !== false && !!window.speechSynthesis && !!window.SpeechSynthesisUtterance,
+  /* iPhoneは、画面をさわった時に一度だけ空の声を出しておかないと、あとで話せない */
+  prime() { if (this.ready || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return; this.ready = true; try { const u = new SpeechSynthesisUtterance(' '); u.lang = 'ja-JP'; u.volume = 0; speechSynthesis.speak(u); speechSynthesis.getVoices(); } catch (e) { /* 話せない端末 */ } },
+  voice() { const v = (speechSynthesis.getVoices() || []).filter(q => /^ja/i.test(q.lang)); for (const k of [/O-?ren|Kyoko/i, /Nanami|Haruka|Ayumi|Sayaka/i, /Google/i]) { const f = v.find(q => k.test(q.name)); if (f) return f; } return v[0] || null; },
+  /* ピンポンパンポン */
+  chime(up) { const c = SND.ctx; if (!c || c.state !== 'running') return; const g0 = c.createGain(); g0.gain.value = this.vol() * .16; g0.connect(c.destination); (up ? [659, 523, 587, 784] : [784, 659, 523, 392]).forEach((f, i) => { const a = c.currentTime + .03 + i * .36; for (const [m, v] of [[1, 1], [2, .22], [3, .08]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(v, a + .008); g.gain.exponentialRampToValueAtTime(.001, a + 1.3); o.connect(g); g.connect(g0); o.start(a); o.stop(a + 1.35); } }); },
+  vol: () => clamp(S.set.bgm * 1.5, 0, 1) * (MODE === 'seat' ? .6 : 1),
+  say(t) {
+    if (!this.ok() || this.vol() < .02) return false; this.gap = 24; this.chime(true); clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.here() || !this.ok()) return; try { const u = this.u = new SpeechSynthesisUtterance(t), v = this.voice(); u.lang = 'ja-JP'; if (v) u.voice = v; u.rate = .96; u.pitch = 1.12; u.volume = this.vol(); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* 話せない端末 */ } }, 1750); return true;
+  },
+  stop() { clearTimeout(this.timer); this.timer = 0; if (this.u) { this.u = null; try { speechSynthesis.cancel(); } catch (e) { /* 無視 */ } } },
+  /* 店の中にいる時だけ流す */
+  here: () => (MODE === 'hall' && PLAYER.z < 7.7 || MODE === 'seat') && S.min >= OPEN && S.min < CLOSE && !document.hidden && !LIFE.dead,
+  update(dt) {
+    if (!this.here()) { if (this.u || this.timer) this.stop(); this.t = Math.max(this.t, 8); this.hot.clear(); this.seen = false; return; } this.gap -= dt; this.t -= dt; if (this.day !== S.day) { this.day = S.day; this.done = {}; }
+    /* いま始まったBIG・大当り（店に入った時に、もう始まっていた分は数えない） */
+    let big = null; for (const m of HALL.ms) { if (m.bonus && m.bonus.t === 'BB') { if (!this.hot.has(m.id)) { this.hot.add(m.id); if (this.seen) big = m; } } else this.hot.delete(m.id); } this.seen = true; if (this.gap > 0) return;
+    if (S.min > CLOSE - 20 && !this.done.end) { this.done.end = 1; this.t = 60; this.say('本日もご来店いただき、誠にありがとうございます。まもなく、閉店のお時間でございます。'); return; }
+    if (big && rnd() < (big === SEAT.m ? .6 : .22)) { this.t = Math.max(this.t, 45); this.say(TYPES[big.type].slot ? `おめでとうございます！${big.id}番台のお客様、ビッグスタートです！` : `おめでとうございます！${big.id}番台のお客様、大当たりスタートです！`); return; }
+    if (this.t > 0) return; this.t = 75 + rnd() * 75; const ev = dayInfo(S.day), g = ev.who && ev.k !== 'mag'; if (g && (!this.done.ev || rnd() < .2)) { this.done.ev = 1; this.say(`本日は、${ev.who}さんが来店中です。どうぞお楽しみくださいませ。`); return; }
+    let i = this.done.hi ? Math.floor(rnd() * this.LINES.length) : 0; this.done.hi = 1; if (i === this.last) i = (i + 1) % this.LINES.length; this.last = i; this.say(this.LINES[i]);
+  }
+};
+for (const t of ['touchend', 'click', 'keydown']) document.addEventListener(t, () => PA.prime(), { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) PA.stop(); });
 
 /* ============================================================
  * 08. 歩く・見る
@@ -1496,18 +1646,23 @@ const SND = {
 let last = 0, frozen = 0;
 let MODE = 'boot';           // boot / title / home / hall / seat / job
 const PLAYER = {
-  x: 2.2, z: 9.6, yaw: 0, pitch: 0, vx: 0, vz: 0, bob: 0, eye: 1.58, keys: {}, joy: null, look: null, jx: 0, jy: 0, tw: null, step: 0,
+  x: 2.2, z: 9.6, yaw: 0, pitch: 0, vx: 0, vz: 0, bob: 0, eye: 1.58, keys: {}, joy: null, look: null, jx: 0, jy: 0, tw: null, step: 0, zoom: false,
   reset() { this.x = 2.2; this.z = 9.9; this.yaw = 0; this.pitch = .03; this.vx = this.vz = 0; this.joy = this.look = null; this.keys = {}; stick(null); },
   boxes() { if (this.bx) return this.bx; const b = WORLD.L.colliders.slice(); const R = [[-6.9, -6.05, 3.96, -3.96], [-5.15, -4.3, 3.96, 3.96 - .66 * 9], [-3.2, -2.35, 3.96, 3.96 - .66 * 9], [-1.45, -.6, 3.96, -3.96], [.5, 1.35, 3.96, -3.96]]; for (const [x0, x1, z1, z0] of R) b.push([x0, z0, x1, z1]); return this.bx = b; },
   block(x, z) { const r = .24; for (const b of this.boxes()) if (x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r) return true; const D = WORLD.L.door; if (MORN.lock() && z > 7.2 && z < 8.15 && x > D.x0 - .4 && x < D.x1 + .4) return true; if (Math.abs(z - D.z) < .3 && WORLD.doorK < .55 && x > D.x0 - .3 && x < D.x1 + .3) return true; return z > 11.3 || x < -7.8 || x > 9.4; },
   update(dt) {
+    if (MORN.hold()) { this.look2(MORN.me(dt) || 0, dt); return; }
     const k = this.keys; let ax = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + this.jx, az = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - this.jy; const l = Math.hypot(ax, az); if (l > 1) { ax /= l; az /= l; } const sp = (k.ShiftLeft || k.ShiftRight || l > .97 && this.joy ? 2.9 : 2.1), s = Math.sin(this.yaw), c = Math.cos(this.yaw), tx = (ax * c - az * s) * sp, tz = (-ax * s - az * c) * sp, q = 1 - Math.exp(-dt * 10); this.vx += (tx - this.vx) * q; this.vz += (tz - this.vz) * q;
     if (S.min < CLOSE) for (const w of WORLD.people.walk) { if (w.tr || w.st === 'off') continue; const ex = this.x - w.x, ez = this.z - w.z, d = Math.hypot(ex, ez); if (d < (w.x < -1 && Math.abs(w.z) < 4.1 ? .36 : .5) && d > .001 && this.vx * ex + this.vz * ez < 0) { const k2 = (this.vx * ex + this.vz * ez) / d / d; this.vx -= ex * k2; this.vz -= ez * k2; } }
     const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt; if (!this.block(nx, this.z)) this.x = nx; else this.vx = 0; if (!this.block(this.x, nz)) this.z = nz; else this.vz = 0;
-    const v = Math.hypot(this.vx, this.vz); this.bob += v * dt * 4.3; const C = WORLD.cam, w = Math.min(1, v / 2); C.position.set(this.x + Math.cos(this.yaw) * Math.sin(this.bob) * .010 * w, this.eye + Math.abs(Math.sin(this.bob)) * .018 * w, this.z - Math.sin(this.yaw) * Math.sin(this.bob) * .010 * w); C.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    this.look2(Math.hypot(this.vx, this.vz), dt);
+  },
+  /* カメラを目の位置に合わせる（v: 歩く速さ） */
+  look2(v, dt) {
+    this.bob += v * dt * 4.3; const C = WORLD.cam, w = Math.min(1, v / 2); C.position.set(this.x + Math.cos(this.yaw) * Math.sin(this.bob) * .010 * w, this.eye + Math.abs(Math.sin(this.bob)) * .018 * w, this.z - Math.sin(this.yaw) * Math.sin(this.bob) * .010 * w); C.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     this.v = v;
   },
-  turn(dx, dy) { const k = .0042 * S.set.sens; this.yaw -= dx * k; this.pitch = clamp(this.pitch - dy * k * (S.set.invert ? -1 : 1), -1.1, 1.0); }
+  turn(dx, dy) { const k = .0042 * S.set.sens * (this.zoom ? .42 : 1); this.yaw -= dx * k; this.pitch = clamp(this.pitch - dy * k * (S.set.invert ? -1 : 1), -1.1, 1.0); }
 };
 function stick(p) { const e = $('stick'); if (!p) { e.classList.remove('on'); return; } e.classList.add('on'); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.firstElementChild.style.transform = `translate(${p.dx}px, ${p.dy}px)`; }
 /* キー操作をホールの画面へ戻す（台の画面に残ったままだと、WASDもEscも届かない） */
@@ -1530,7 +1685,7 @@ function tapFix(doc, sel) {
 function bindPlayer() {
   const v = $('pad'); let tap = null; const down = (e) => {
     if (MODE !== 'hall' || UI.open) return; e.preventDefault(); if (VEND.on) { SND.unlock(); VEND.tap(e.clientX, e.clientY); return; } if (document.activeElement === $('machine')) takeKeys(); SND.unlock(); try { v.setPointerCapture(e.pointerId); } catch (x) { /* 古い端末 */ }
-    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+    if (e.button !== 2) tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
     if (e.pointerType !== 'mouse' && e.clientX < innerWidth * .45 && !PLAYER.joy) { PLAYER.joy = { id: e.pointerId, x: e.clientX, y: e.clientY }; stick({ x: e.clientX, y: e.clientY, dx: 0, dy: 0 }); } else if (!PLAYER.look) PLAYER.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   const move = (e) => {
@@ -1539,8 +1694,10 @@ function bindPlayer() {
     else if (L && L.id === e.pointerId) { PLAYER.turn((e.clientX - L.x) * (e.pointerType === 'mouse' ? 1 : 1.25), (e.clientY - L.y) * (e.pointerType === 'mouse' ? 1 : 1.1)); L.x = e.clientX; L.y = e.clientY; }
   };
   const up = (e) => { if (PLAYER.joy && PLAYER.joy.id === e.pointerId) { PLAYER.joy = null; PLAYER.jx = PLAYER.jy = 0; stick(null); } if (PLAYER.look && PLAYER.look.id === e.pointerId) PLAYER.look = null; if (tap && tap.id === e.pointerId && performance.now() - tap.t < 700) tapAt(e.clientX, e.clientY); tap = null; };
+  /* PC：右クリックを押している間だけ、のぞき込むように拡大する */
+  for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) addEventListener(t, (e) => { if (e.pointerType === 'mouse') PLAYER.zoom = (e.buttons & 2) > 0 && MODE === 'hall' && !UI.open && !VEND.on; }, true);
   v.addEventListener('pointerdown', down, { passive: false }); v.addEventListener('pointermove', move); v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
-  addEventListener('blur', () => { PLAYER.keys = {}; PLAYER.joy = PLAYER.look = null; PLAYER.jx = PLAYER.jy = 0; stick(null); });
+  addEventListener('blur', () => { PLAYER.zoom = false; PLAYER.keys = {}; PLAYER.joy = PLAYER.look = null; PLAYER.jx = PLAYER.jy = 0; stick(null); });
   addEventListener('keydown', (e) => { if (e.target && /INPUT|SELECT/.test(e.target.tagName)) return; if (e.code === 'Escape') { if (UI.open) UI.close(); else if (VEND.on) VEND.close(); else if (MODE === 'hall') UI.menu(); return; } if (MODE === 'job') { JOB.key(e); return; } if (MODE !== 'hall' || UI.open) return; if (/^(Key[WASD]|Arrow|Shift)/.test(e.code)) { if (VEND.on) return; PLAYER.keys[e.code] = true; e.preventDefault(); } if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); FOCUS.act(); } });
   addEventListener('keyup', (e) => { PLAYER.keys[e.code] = false; });
 /* デバッグ機能：メニューを開いた状態で D→E→B→U→G（再読み込みすると無効に戻る） */
@@ -1651,6 +1808,10 @@ window.PLHall = {
   tick() { const m = SEAT.m, b = SEAT.br; if (m && b && b.kind === 'pachi') S[stockKey(m.type)] = b.data.balls; UI.hud(); },
   /* ボーナスが始まった時・終わった時（ペカっただけでは呼ばない） */
   lamp(on) { const m = SEAT.m; if (m) m.bonus = on ? { t: 'BB', left: 99 } : null; },
+  /* ペカった時（まわりのお客さんが見る） */
+  peka() { if (SEAT.m) GAZE.peka(SEAT.m); },
+  /* PCの右側に出すデータ用：座るまでの差枚と、その折れ線 */
+  base: () => ({ diff: SEAT.diff0 || 0, g: SEAT.m ? SEAT.m.g : 0, graph: SEAT.m ? SEAT.m.graph.slice() : [0] }),
   askLeave: () => SEAT.ask(), stepAway: () => SEAT.step(), menu: (set) => { if (UI.open) UI.close(); else if (SEAT.m && !SEAT.busy) { SND.unlock(); if (set) UI.settings('vol'); else UI.menu(); } }, toast: (t) => UI.toast(t)
 };
 
@@ -1662,11 +1823,11 @@ const MEAT = [
 ];
 const TALK = [['{m}を{g}グラムお願い', 'ありがとう、また来るね'], ['{m} {g}gちょうだい！', 'さすがプロやね！'], ['えーと…{m}を{g}グラムで', 'ありがとうございます'], ['今日はカレーやねん。{m}{g}gで', 'おおきに！'], ['{m}、{g}グラムください', 'どうも〜'], ['お弁当用に{m}を{g}gね', '助かるわぁ']];
 const JOB = {
-  on: false, im: {}, tier: ['', '', ''], T: 60, WAIT: 15,
+  on: false, im: {}, tier: ['', '', ''], T: 60, WAIT: 12,
   async load() { if (this.im.l) return; const [l, p, m, c, j] = await Promise.all([ASSETS.img('assets/job/bg_l.webp'), ASSETS.img('assets/job/bg_p.webp'), ASSETS.img('assets/job/meat.webp'), ASSETS.img('assets/job/cust.webp'), ASSETS.get('./assets/job/job.json').then(r => r.json())]); this.im = { l, p, m, c }; this.J = j; },
   async start() {
-    await this.load(); MODE = 'job'; document.body.dataset.mode = 'job'; this.on = true; this.left = this.T; this.pay = 0; this.n = 0; this.combo = 0; this.maxc = 0; this.res = { p: 0, g: 0, o: 0, x: 0 }; this.items = []; this.phase = 'ready'; this.fx = []; this.cx = 0; this.layout(); this.buttons(); $('jobMsg').textContent = ''; $('jobPay').textContent = '0'; this.show = 0; this.next(true); this.last = performance.now();
-    if (!S.seen.job) { S.seen.job = 1; this.pause = true; UI.modal('精肉店のバイト', `<p>お客さんの注文どおりに、お肉を量って渡そう！</p><ul class="how"><li><b>お肉のトレー</b>をタップで1枚のせる（<b>長押し</b>で続けてのせる）</li><li><b>少しだけ</b>：小さいひと切れで微調整</li><li><b>戻す</b>：最後にのせた分を戻す</li><li><b>包む</b>：決定！ 注文に近いほど<b>ボーナス</b></li></ul><p class="sub">ぴったり（±1%）+120円 ／ いい感じ（±3%）+80円 ／ まあまあ（±8%）+30円<br>ちがうお肉を包むと -50円 ／ 注文より30%以上多いと -30円<br>制限時間は${this.T}秒。お客さんは1人<b>${this.WAIT}秒</b>まで待ってくれます。<br>1回で3時間ぶん、時給1,100円で3,300円です（成功が2人以下だと2,475円、1人も成功しないと0円）。体力を30使います。</p>`, [['はじめる', () => { this.pause = false; this.last = performance.now(); }]], () => { this.pause = false; this.last = performance.now(); }); }
+    await this.load(); MODE = 'job'; document.body.dataset.mode = 'job'; this.on = true; this.left = this.T; this.pay = 0; this.n = 0; this.combo = 0; this.maxc = 0; this.res = { s: 0, p: 0, g: 0, o: 0, x: 0 }; this.items = []; this.phase = 'ready'; this.fx = []; this.cx = 0; this.layout(); this.buttons(); $('jobMsg').textContent = ''; $('jobPay').textContent = '0'; this.show = 0; this.next(true); this.last = performance.now();
+    if (!S.seen.job) { S.seen.job = 1; this.pause = true; UI.modal('精肉店のバイト', `<p>お客さんの注文どおりに、お肉を量って渡そう！</p><ul class="how"><li><b>お肉のトレー</b>をタップで1枚のせる（<b>長押し</b>で続けてのせる）</li><li><b>少しだけ</b>：小さいひと切れで微調整</li><li><b>戻す</b>：最後にのせた分を戻す</li><li><b>包む</b>：決定！ 注文に近いほど<b>ボーナス</b></li></ul><p class="sub"><b>パーフェクト！（1gもちがわない）+200円</b><br>上出来（±1%）+120円 ／ いい感じ（±3%）+80円 ／ まあまあ（±8%）+30円<br>ちがうお肉を包むと -50円 ／ 注文より30%以上多いと -30円<br>制限時間は${this.T}秒。お客さんは1人<b>${this.WAIT}秒</b>まで待ってくれます。<br>1回で3時間ぶん、時給1,100円で3,300円です（成功が2人以下だと2,475円、1人も成功しないと0円）。体力を30使います。</p>`, [['はじめる', () => { this.pause = false; this.last = performance.now(); }]], () => { this.pause = false; this.last = performance.now(); }); }
   },
   buttons() { $('meats').innerHTML = MEAT.map((m, i) => `<button data-i="${i}"><b>${m.n}</b><small>100g ${m.y}円</small></button>`).join(''); },
   next(first) { const r = rnd; this.o = { m: Math.floor(r() * MEAT.length), g: pick([100, 150, 200, 200, 250, 300, 300, 350, 400]), t: pick(TALK), c: Math.floor(r() * 6), wait: 0 }; if (this.o.c === this.lastc) this.o.c = (this.o.c + 1) % 6; this.lastc = this.o.c; this.items = []; this.w = 0; this.shown = 0; this.phase = 'in'; this.pt = 0; $('order').classList.remove('on'); $('meats').querySelectorAll('button').forEach(b => b.classList.remove('want')); if (first) this.pt = -.4; },
@@ -1677,8 +1838,8 @@ const JOB = {
   back() { if (this.phase !== 'order' || !this.items.length) return; const q = this.items.pop(); this.w -= q.g; SND.beep('tick'); },
   wrap() {
     if (this.phase !== 'order' || this.pause) return; if (!this.items.length) { UI.toast('まだお肉がのっていないよ'); return; } const o = this.o, e = Math.abs(this.w - o.g) / o.g, same = this.items[0].i === o.m; let k, y = 0, t; this.n++;
-    if (!same) { k = 'x'; y = -50; t = `「${MEAT[o.m].n}」を頼んだのに…`; } else if (e <= .0101) { k = 'p'; y = 120; t = 'ぴったり！！'; } else if (e <= .03) { k = 'g'; y = 80; t = 'いい感じ！'; } else if (e <= .08) { k = 'o'; y = 30; t = 'まあまあ'; } else { k = 'x'; if (this.w >= o.g * 1.3) { y = -30; t = '多すぎる！'; } else t = this.w > o.g ? 'ちょっと多すぎ…' : 'ちょっと足りない…'; }
-    this.res[k]++; if (k === 'p' || k === 'g') this.combo++; else this.combo = 0; this.maxc = Math.max(this.maxc, this.combo); const cb = this.combo >= 3 ? Math.min(100, (this.combo - 2) * 20) : 0; y += y > 0 ? cb : 0; this.pay += y; $('jobPay').textContent = fmt(this.pay); this.msg(t, `${fmt(this.w)}g ／ 注文 ${o.g}g${y ? `　${sgn(y)}円` : ''}${cb ? `（${this.combo}連続！）` : ''}`, k); SND.beep(k === 'p' ? 'perfect' : k === 'x' ? 'ng' : 'ok'); this.phase = 'out'; this.pt = 0; $('order').textContent = k === 'x' ? '…うーん' : o.t[1];
+    if (!same) { k = 'x'; y = -50; t = `「${MEAT[o.m].n}」を頼んだのに…`; } else if (this.w === o.g) { k = 's'; y = 200; t = 'パーフェクト！'; } else if (e <= .0101) { k = 'p'; y = 120; t = '上出来！！'; } else if (e <= .03) { k = 'g'; y = 80; t = 'いい感じ！'; } else if (e <= .08) { k = 'o'; y = 30; t = 'まあまあ'; } else { k = 'x'; if (this.w >= o.g * 1.3) { y = -30; t = '多すぎる！'; } else t = this.w > o.g ? 'ちょっと多すぎ…' : 'ちょっと足りない…'; }
+    this.res[k]++; if (k === 's' || k === 'p' || k === 'g') this.combo++; else this.combo = 0; this.maxc = Math.max(this.maxc, this.combo); const cb = this.combo >= 3 ? Math.min(100, (this.combo - 2) * 20) : 0; y += y > 0 ? cb : 0; this.pay += y; $('jobPay').textContent = fmt(this.pay); this.msg(t, `${fmt(this.w)}g ／ 注文 ${o.g}g${y ? `　${sgn(y)}円` : ''}${cb ? `（${this.combo}連続！）` : ''}`, k); SND.beep(k === 's' ? 'perfect2' : k === 'p' ? 'perfect' : k === 'x' ? 'ng' : 'ok'); this.phase = 'out'; this.pt = 0; $('order').textContent = k === 'x' ? '…うーん' : o.t[1];
   },
   msg(a, b, k) { const e = $('jobMsg'); e.className = 'k-' + k; e.innerHTML = `<b>${a}</b><small>${b}</small>`; void e.offsetWidth; e.classList.add('on'); },
   layout() { const c = $('jobCv'), W = innerWidth, H = innerHeight, d = Math.min(2, devicePixelRatio || 1); c.width = W * d; c.height = H * d; this.d = d; const p = H > W; this.key_ = p ? 'p' : 'l'; const im = this.im[this.key_]; if (!im) return; const s = Math.max(W / im.width, H / im.height); this.s = s; this.ox = (W - im.width * s) / 2; this.oy = p ? (H - im.height * s) * .55 : (H - im.height * s) * .6;
@@ -1703,9 +1864,9 @@ const JOB = {
   },
   key(e) { if (this.pause || e.repeat && e.code !== 'Space') return; const n = +e.key; if (n >= 1 && n <= 5) this.add(n - 1); else if (e.code === 'KeyS' && this.phase === 'order') this.add(this.items.length ? this.items[0].i : this.o.m, true); else if (e.code === 'Backspace' || e.code === 'KeyZ') { e.preventDefault(); this.back(); } else if (e.code === 'Enter') { e.preventDefault(); this.wrap(); } },
   finish() {
-    this.on = false; this.hold = null; const good = this.res.p + this.res.g + this.res.o, base = good >= 3 ? 3300 : good >= 1 ? 2475 : 0, tot = Math.max(0, base + this.pay);   // 1人も成功しなければ基本給なし。給料は0円より下にはならない
-    const nb = tot > S.jobBest && S.jobBest > 0; S.jobBest = Math.max(S.jobBest, tot); S.cash += tot; S.worked += tot; S.worktotal += tot; HALL.advance(180); S.hp = Math.max(0, S.hp - 30); LIFE.warn = S.hp <= 12 ? 2 : S.hp <= 30 ? 1 : 0; store(); SND.beep('cash');
-    UI.modal('おつかれさま！', `<div class="big">+${fmt(tot)}<small>円</small></div><dl class="kv"><div><dt>基本給（3時間）</dt><dd>${fmt(base)}円</dd></div><div><dt>${this.pay < 0 ? 'ミスの差し引き' : 'ボーナス'}</dt><dd>${fmt(this.pay)}円</dd></div><div><dt>ぴったり</dt><dd>${this.res.p}人</dd></div><div><dt>いい感じ／まあまあ</dt><dd>${this.res.g}／${this.res.o}人</dd></div><div><dt>まちがい</dt><dd>${this.res.x}人</dd></div><div><dt>最高連続</dt><dd>${this.maxc}人</dd></div></dl>${nb ? '<p class="gold">自己ベスト更新！</p>' : ''}<p class="sub">いまの時刻は ${timeStr(S.min)} ／ 体力は ${Math.ceil(S.hp)}（-30）</p>`, [['バイトを終える', () => UI.home()]], () => UI.home());
+    this.on = false; this.hold = null; const good = this.res.s + this.res.p + this.res.g + this.res.o, base = good >= 3 ? 3300 : good >= 1 ? 2475 : 0, tot = Math.max(0, base + this.pay);   // 1人も成功しなければ基本給なし。給料は0円より下にはならない
+    const nb = tot > S.jobBest && S.jobBest > 0; S.jobBest = Math.max(S.jobBest, tot); S.cash += tot; S.worked += tot; S.worktotal += tot; HALL.advance(180); S.hp = Math.max(0, S.hp - 30); LIFE.warn = LIFE.lv(); store(); SND.beep('cash');
+    UI.modal('おつかれさま！', `<div class="big">+${fmt(tot)}<small>円</small></div><dl class="kv"><div><dt>基本給（3時間）</dt><dd>${fmt(base)}円</dd></div><div><dt>${this.pay < 0 ? 'ミスの差し引き' : 'ボーナス'}</dt><dd>${fmt(this.pay)}円</dd></div><div><dt>パーフェクト！</dt><dd>${this.res.s}人</dd></div><div><dt>上出来</dt><dd>${this.res.p}人</dd></div><div><dt>いい感じ／まあまあ</dt><dd>${this.res.g}／${this.res.o}人</dd></div><div><dt>まちがい</dt><dd>${this.res.x}人</dd></div><div><dt>最高連続</dt><dd>${this.maxc}人</dd></div></dl>${nb ? '<p class="gold">自己ベスト更新！</p>' : ''}<p class="sub">いまの時刻は ${timeStr(S.min)} ／ 体力は ${Math.ceil(S.hp)}（-30）</p>`, [['バイトを終える', () => UI.home()]], () => UI.home());
   }
 };
 function bindJob() {
@@ -1743,14 +1904,14 @@ const UI = {
     });
   },
   async enter() {
-    const early = S.min <= OPEN; if (early && !await this.lottery()) return; this.close(true); if (early || !S.halls || S.rolled !== S.day) { HALL.roll(S.day); S.rolled = S.day; for (let t = OPEN; t < S.min; t += 1) HALL.step(1, t, S.day, true); } if (!early) HALL.fill(); WORLD.people.dirty = true; $('fade').classList.add('on'); await wait(320); await RYU.warm(); PLAYER.reset(); if (early) { MORN.begin(); Object.assign(PLAYER, { x: 3.6, z: 10.1, yaw: .95 }); } MODE = 'hall'; document.body.dataset.mode = 'hall'; this.hud(); $('fade').classList.remove('on'); if (!early) SND.beep('door'); else this.toast(`${MORN.k}番の順番が来るまで、店の前で待とう`); if (!S.seen.hall) { S.seen.hall = 1; setTimeout(() => this.tip(matchMedia('(pointer:coarse)').matches ? '左側をドラッグで歩く・右側をドラッグで見回す。台に近づくと「座る」が出るよ' : 'WASDで歩く・ドラッグで見回す・Eで決定。台に近づくと「座る」が出るよ'), 700); } },
+    const early = S.min <= OPEN; if (early && !await this.lottery()) return; this.close(true); if (early || !S.halls || S.rolled !== S.day) { HALL.roll(S.day); S.rolled = S.day; for (let t = OPEN; t < S.min; t += 1) HALL.step(1, t, S.day, true); } if (!early) HALL.fill(); WORLD.people.dirty = true; $('fade').classList.add('on'); await wait(320); await RYU.warm(); PLAYER.reset(); if (early) MORN.begin(); MODE = 'hall'; document.body.dataset.mode = 'hall'; this.hud(); $('fade').classList.remove('on'); if (!early) SND.beep('door'); else this.toast(MORN.k > 1 ? `${MORN.k}番目に並んだ。10:00 に開店！` : '先頭に並んだ！ 10:00 に開店！'); if (!S.seen.hall) { S.seen.hall = 1; setTimeout(() => this.tip(matchMedia('(pointer:coarse)').matches ? '左側をドラッグで歩く・右側をドラッグで見回す。台に近づくと「座る」が出るよ' : 'WASDで歩く・ドラッグで見回す・Eで決定。台に近づくと「座る」が出るよ'), 700); } },
   async goHome() {
     if (SEAT.away) { const m = SEAT.m; this.confirm('台を離席中です', `外へ出ると、${m.id}番台は手放すことになります。<br>メダルは手元に残ります。`, () => { SEAT.leave(true); setTimeout(() => this.goHome(), 0); }); return; }
     store(); $('fade').classList.add('on'); await wait(320); PLAYER.reset(); this.home(); $('fade').classList.remove('on'); },
   sleep() {
     const go = async () => { $('fade').classList.add('on'); await wait(400); if (S.rolled === S.day) { for (let t = S.min; t < CLOSE; t += 1) HALL.step(1, t, S.day, true); } else { HALL.roll(S.day); for (let t = OPEN; t < CLOSE; t += 2) HALL.step(2, t, S.day, true); } HALL.closeDay(S.day);
-      const a = assets(), df = a - S.dayStart, pl = df - S.worked; S.log.unshift({ day: S.day, play: pl, work: S.worked, total: a }); S.log.length = Math.min(S.log.length, 60); S.best = Math.max(S.best, a); const w = S.worked; S.day++; S.min = MORNING; S.hp = 100; LIFE.warn = 0; S.dayStart = a; S.worked = 0; S.rolled = 0; HALL.acc = 0; this.home(); $('fade').classList.remove('on'); this.modal(`${S.day - 1}日目の結果`, `<div class="big ${pl >= 0 ? 'plus' : 'minus'}"><i>ホールの収支</i>${sgn(pl)}<small>円</small></div><dl class="kv"><div><dt>バイト代</dt><dd>+${fmt(w)}円</dd></div><div><dt>いまの資産（貯玉こみ）</dt><dd>${fmt(a)}円</dd></div></dl>`, [['新しい朝へ', null]]); };
-    if (S.min < CLOSE - 60) this.confirm('今日はもう寝る？', `まだ ${timeStr(S.min)} です。次の日の朝9時まで進みます。`, () => { go(); }); else go();
+      const a = assets(), df = a - S.dayStart, pl = df - S.worked; S.log.unshift({ day: S.day, play: pl, work: S.worked, total: a }); S.log.length = Math.min(S.log.length, 60); S.best = Math.max(S.best, a); const w = S.worked; S.day++; S.min = MORNING; LIFE.warn = LIFE.lv(); S.dayStart = a; S.worked = 0; S.rolled = 0; HALL.acc = 0; this.home(); $('fade').classList.remove('on'); this.modal(`${S.day - 1}日目の結果`, `<div class="big ${pl >= 0 ? 'plus' : 'minus'}"><i>ホールの収支</i>${sgn(pl)}<small>円</small></div><dl class="kv"><div><dt>バイト代</dt><dd>+${fmt(w)}円</dd></div><div><dt>いまの資産（貯玉こみ）</dt><dd>${fmt(a)}円</dd></div></dl>`, [['新しい朝へ', null]]); };
+    if (S.min < CLOSE - 60) this.confirm('今日はもう寝る？', `まだ ${timeStr(S.min)} です。次の日の朝9時まで進みます。<br>体力は回復せず、いまの <b>${Math.ceil(S.hp)}</b> のまま次の日へ。`, () => { go(); }); else go();
   },
   /* 閉店 */
   closing() { if (this.cl) return; this.cl = true; VEND.close(); if (SEAT.m) { if (SEAT.br && !SEAT.br.canLeave().ok) { this.cl = false; return; } SEAT.leave(true); } SND.beep('door'); this.modal('蛍の光…', '<p class="ctr">本日の営業は終了しました。<br>ご来店ありがとうございました！</p><p class="sub ctr">貯玉カードの中身は、次の日も使えます。</p>', [['店を出る', () => { this.cl = false; this.goHome(); }]], () => { this.cl = false; this.goHome(); }); },
@@ -1785,14 +1946,14 @@ const UI = {
     for (const [i] of L) $(i).onclick = () => { SND.beep('ui'); if (F[i]) F[i](); else { this.close(true); SEAT.br.open(i.slice(3)); } };
   },
   log() { const p = S.log.reduce((a, l) => a + l.play, 0), w = S.log.reduce((a, l) => a + l.work, 0), g = [0]; S.log.slice().reverse().forEach(l => g.push(g[g.length - 1] + l.play)); this.modal('収支の記録', `<div class="tiles"><div><small>ホール収支（通算）</small><b class="${p >= 0 ? 'plus' : 'minus'}">${sgn(p)}</b></div><div><small>バイト代（通算）</small><b>${fmt(w)}</b></div><div><small>最高資産</small><b>${fmt(Math.max(S.best, assets()))}</b></div></div><div class="grw">${graphSVG(g, 300, 90)}</div><table><tr><th>日</th><th>ホール</th><th>バイト</th><th>資産</th></tr>${S.log.slice(0, 30).map(l => `<tr><td>${dateStr(l.day)}</td><td class="${l.play >= 0 ? 'plus' : 'minus'}">${sgn(l.play)}</td><td>${l.work ? '+' + fmt(l.work) : '-'}</td><td>${fmt(l.total)}</td></tr>`).join('') || '<tr><td colspan="4">まだ記録がありません</td></tr>'}</table>`, [['とじる', null]]); },
-  how() { this.modal('遊び方', `<h4>目的</h4><p>バイトで軍資金を稼いで、ホール「クロード」で良い台を見つけよう。終わりのないエンドレスモードです。</p><h4>1日の流れ</h4><ul class="how"><li>朝9時に起きて、10時に開店、22:45に閉店。現実の3秒で、ゲームの1分が進みます</li><li>開店前に店へ行くと<b>朝の抽選</b>。番号順に入るので、若い番号ほど好きな台を取れます</li><li>バイトは1回3時間で、体力を30使う。終わってから店に行ってもOK</li><li>寝ると次の日。台の設定が入れかわり、体力も満タンになります</li></ul><h4>体力</h4><p>時間がたつと少しずつ減り、歩くと少し早く減ります。店内の<b>自動販売機</b>で飲み物を買って回復しよう。<b>0になるとゲームオーバー</b>で、最初からやり直しです。</p><h4>店内の操作</h4><ul class="how"><li><b>スマホ</b>：左側をドラッグで歩く／右側をドラッグで見回す／台をタップでデータ</li><li><b>PC</b>：WASD・矢印で歩く／ドラッグで見回す／Eで決定／Escでメニュー</li></ul><h4>台選びのコツ</h4><ul class="how"><li><b>ジャグラー</b>は設定1〜6。高い設定ほど、とくに<b>REGが軽い</b></li><li><b>龍哮</b>は台ごとに釘がちがう。1,000円で何回まわるかを見よう</li><li>データランプ・台データ端末・過去3日のグラフがヒント</li><li>ときどき<b>来店・取材</b>などの日がある。当日の店の看板と、朝の抽選で分かります</li><li>お知らせがなくても、<b>日付</b>によっては期待できるらしい…</li></ul><h4>レート</h4><table><tr><th></th><th>貸出</th><th>交換</th></tr><tr><td>スロット</td><td>1,000円 46枚</td><td>4.7枚=100円</td></tr><tr><td>4円パチンコ</td><td>500円 125玉</td><td>25.5玉=100円</td></tr><tr><td>1円パチンコ</td><td>200円 200玉</td><td>102玉=100円</td></tr></table><h4>換金</h4><p>店内の<b>景品カウンター</b>で特殊景品に換えて、店の外の<b>景品交換所</b>で現金に。</p><p class="sub">ゲーム内のお金はすべて架空のもので、本物のお金は一切かかりません。</p>`, [['とじる', null]]); },
+  how() { this.modal('遊び方', `<h4>目的</h4><p>バイトで軍資金を稼いで、ホール「クロード」で良い台を見つけよう。終わりのないエンドレスモードです。</p><h4>1日の流れ</h4><ul class="how"><li>朝9時に起きて、10時に開店、22:45に閉店。現実の3秒で、ゲームの1分が進みます</li><li>開店前に店へ行くと<b>朝の抽選</b>。自分の番号の所に並んで、番号順に入ります。若い番号ほど好きな台を取れます</li><li>バイトは1回3時間で、体力を30使う。終わってから店に行ってもOK</li><li>寝ると次の日。台の設定が入れかわります。<b>体力は回復せず</b>、前の日のまま</li></ul><h4>体力</h4><p>時間がたつと少しずつ減り、歩くと少し早く減ります。店内の<b>自動販売機</b>で飲み物を買って回復しよう（寝ても回復しません）。ゲージは50より下で黄色、20以下で赤。<b>0になるとゲームオーバー</b>で、最初からやり直しです。</p><h4>店内の操作</h4><ul class="how"><li><b>スマホ</b>：左側をドラッグで歩く／右側をドラッグで見回す／台をタップでデータ</li><li><b>PC</b>：WASD・矢印で歩く／ドラッグで見回す／<b>右クリックを押している間はズーム</b>／Eで決定／Escでメニュー</li></ul><h4>台選びのコツ</h4><ul class="how"><li><b>ジャグラー</b>は設定1〜6。高い設定ほど、とくに<b>REGが軽い</b></li><li><b>龍哮</b>は台ごとに釘がちがう。1,000円で何回まわるかを見よう</li><li>データランプ・台データ端末・過去3日のグラフがヒント</li><li>ときどき<b>来店・取材</b>などの日がある。当日の店の看板と、朝の抽選で分かります</li><li>お知らせがなくても、<b>日付</b>によっては期待できるらしい…</li></ul><h4>レート</h4><table><tr><th></th><th>貸出</th><th>交換</th></tr><tr><td>スロット</td><td>1,000円 46枚</td><td>4.7枚=100円</td></tr><tr><td>4円パチンコ</td><td>500円 125玉</td><td>25.5玉=100円</td></tr><tr><td>1円パチンコ</td><td>200円 200玉</td><td>102玉=100円</td></tr></table><h4>換金</h4><p>店内の<b>景品カウンター</b>で特殊景品に換えて、店の外の<b>景品交換所</b>で現金に。</p><p class="sub">ゲーム内のお金はすべて架空のもので、本物のお金は一切かかりません。</p>`, [['とじる', null]]); },
   /* ---- 設定：店・ジャグラー・龍哮をひとつにまとめた画面 ---- */
   /* only: 'vol' はジャグラーの音量だけ（台の♪ボタン） */
   settings(only) {
     const s = S.set, J = S.jug = Object.assign({}, JSET, S.jug), Y = S.ryu = Object.assign({}, RSET, S.ryu), kind = SEAT.br && !SEAT.away ? SEAT.br.kind : '';
     const rg = (o, k, t, a, b) => `<label class="row">${t}<input type="range" data-o="${o}" data-k="${k}" min="${a || 0}" max="${b || 100}" value="${Math.round({ s, j: J, y: Y }[o][k] * 100)}"></label>`, ck = (o, k, t, n) => `<label class="row"><span>${t}${n ? `<small>${n}</small>` : ''}</span><input type="checkbox" data-o="${o}" data-k="${k}" ${{ s, j: J, y: Y }[o][k] ? 'checked' : ''}></label>`;
     const vol = `${ck('j', 'bgmOn', 'BGM')}${rg('j', 'bgmVol', 'BGMの音量')}${ck('j', 'seOn', '効果音')}${rg('j', 'seVol', '効果音の音量')}`, sec = (t, h) => `<section><h4>${t}</h4>${h}</section>`, wide = only !== 'vol';
-    const P = [['gen', '一般', sec('音', rg('s', 'mus', 'BGM') + rg('s', 'bgm', '店内の音') + rg('s', 'se', '効果音')) + sec('視点', rg('s', 'sens', '見回す速さ', 40, 220) + ck('s', 'invert', '上下の視点を逆にする')) + sec('画面（店内・龍哮 共通）', `<div class="row">画質<span class="seg" id="sQ">${[['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '軽い']].map(q => `<button data-q="${q[0]}" class="${s.quality === q[0] ? 'on' : ''}">${q[1]}</button>`).join('')}</span></div>`)],
+    const P = [['gen', '一般', sec('音', rg('s', 'mus', 'BGM') + rg('s', 'bgm', '店内の音') + rg('s', 'se', '効果音') + ck('s', 'pa', '店内アナウンス', 'スマホやブラウザの読み上げ機能で話します')) + sec('視点', rg('s', 'sens', '見回す速さ', 40, 220) + ck('s', 'invert', '上下の視点を逆にする')) + sec('画面（店内・龍哮 共通）', `<div class="row">画質<span class="seg" id="sQ">${[['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '軽い']].map(q => `<button data-q="${q[0]}" class="${s.quality === q[0] ? 'on' : ''}">${q[1]}</button>`).join('')}</span></div>`)],
       ['slot', 'ジャグラー', sec('音', vol) + sec('遊び方', ck('j', 'autoStopPeka', 'ペカったらオートを止める', 'オート中にGOGO!CHANCEが光ったら、自分で打てるようにオートを切ります') + ck('j', 'autoCredit', '貸出でクレジットに自動で入れる', 'オフの時は、投入口（PCはEnter）で入れます') + ck('j', 'gogo1Bet', 'GOGO!CHANCE中は1枚掛けにする', '光っている間は、MAX BETでも1枚だけ入ります') + ck('j', 'easyLever', '簡単レバーモード', 'メダルを掛ける前にレバーを引くと、MAX BETもまとめてやります') + ck('j', 'msgBarOn', 'メッセージの帯を出す'))],
       ['pachi', '龍哮', sec('音', rg('y', 'bgm', 'BGMの音量') + rg('y', 'se', '効果音の音量')) + sec('演出', ck('y', 'zoom', 'リーチ中に液晶を拡大', '熱い場面で液晶に近づきます') + ck('y', 'senbare', '先雷カスタム', '入賞した瞬間に光と音で知らせます') + ck('y', 'reba', '振動', '対応しているスマホだけ') + ck('y', 'flash', '強いフラッシュ', 'まぶしい時はオフにしてください'))]];
     const cur = P.some(p => p[0] === kind) ? kind : this.tabN || 'gen';
@@ -1800,13 +1961,13 @@ const UI = {
     if (wide) { const w = document.querySelector('.win'), t = document.createElement('div'); w.classList.add('set'); t.id = 'tabs'; t.innerHTML = P.map(p => `<button data-t="${p[0]}">${p[1]}</button>`).join(''); w.insertBefore(t, $('mB')); const show = (k) => { if (!kind) this.tabN = k; t.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === k)); $('mB').querySelectorAll('.pane').forEach(e => e.classList.toggle('on', e.dataset.p === k)); $('mB').scrollTop = 0; this.fade(); }; t.querySelectorAll('button').forEach(b => { b.onclick = () => { SND.beep('ui'); show(b.dataset.t); }; }); show(cur); }
     /* 座っている台には、その場で反映する */
     const send = (o, k, end) => { const b = SEAT.br; if (o === 's') SND.vol(); else if (b && b.apply && (o === 'j') === (b.kind === 'slot')) b.apply(o === 'j' ? J : Y, k, end); };
-    $('mB').querySelectorAll('input[data-k]').forEach(e => { const O = { s, j: J, y: Y }[e.dataset.o], k = e.dataset.k, rng = e.type === 'range', set = (end) => { O[k] = rng ? e.value / 100 : e.checked; send(e.dataset.o, k, end); }; e.oninput = () => set(false); e.onchange = () => { set(true); store(); if (e.dataset.o === 's' && k === 'se') SND.beep('ok'); }; });
+    $('mB').querySelectorAll('input[data-k]').forEach(e => { const O = { s, j: J, y: Y }[e.dataset.o], k = e.dataset.k, rng = e.type === 'range', set = (end) => { O[k] = rng ? e.value / 100 : e.checked; send(e.dataset.o, k, end); }; e.oninput = () => set(false); e.onchange = () => { set(true); store(); if (e.dataset.o === 's' && k === 'se') SND.beep('ok'); if (k === 'pa' && !e.checked) PA.stop(); }; });
     if ($('sQ')) $('sQ').querySelectorAll('button').forEach(b => { b.onclick = () => { s.quality = b.dataset.q; WORLD.setQuality(); if (SEAT.br && SEAT.br.quality) SEAT.br.quality(s.quality); $('sQ').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); store(); }; });
   },
   /* 今日の店の中を、いまの時刻まで進めておく */
   fill() { if (S.rolled !== S.day) { const k = S.min; HALL.roll(S.day); S.rolled = S.day; for (let t = OPEN; t < k; t++) HALL.step(1, t, S.day, true); HALL.step(.5, Math.max(k, OPEN + 1), S.day); } WORLD.people.dirty = true; },
   restart() { S = Object.assign(freshSave(), { set: S.set, jug: S.jug, ryu: S.ryu }); HALL.wipe(); HALL.prehistory(); S.rolled = 0; WORLD.drawBoard(); this.fill(); },
-  news() { this.modal('更新履歴', '<h4>v1.11.1</h4><ul class="how"><li>店内のざわめきを、前の音に戻しました</li></ul><h4>v1.11.0</h4><ul class="how"><li>タイトルを「つづきから」と「はじめから」に。設定の「最初からやり直す」はなくなりました</li><li>設定を一般・ジャグラー・龍哮のタブに分けて、横長の画面では横に広く</li><li>タイトル・ホーム・バイト中にBGMを追加</li><li>店内のざわめきを、玉の流れる音や話し声が聞こえる音に作り直し</li><li>お店の横の壁や屋根、となりの建物、通りの続きを追加</li></ul><h4>v1.10.0</h4><ul class="how"><li>時計・体力・お金・ボタンなどの表示を、全体に大きく見やすく</li><li>PCのホーム画面は、右にボタン、左から中央にお店が映るように</li><li>機種の日をやめて、演者の来店・雑誌の取材・実戦ライター・店長おすすめの日を追加</li><li>予定の表示はなくなり、当日の看板と朝の抽選で分かるように</li></ul><h4>v1.9.0</h4><ul class="how"><li>体力を追加。時間や移動、バイトで減り、0になるとゲームオーバー</li><li>自動販売機を作り直し。27本の見本の下のボタンで、飲み物を買えます（売り切れもあり）</li><li>開店前に行くと朝の抽選。10時に番号順で入店し、お客さんも列から入ってきます</li><li>ゲームの1分が現実の3秒に</li><li>お手洗いの間も、ほかの台の回転数・当たり・お客さんの入れかわりが進むように</li><li>バイトは1回3時間・時給1,100円。お客さんは1人15秒まで待ちます</li><li>台データ端末は、画面を直接タップで開くように</li></ul><h4>v1.8.0</h4><ul class="how"><li>歩いているお客さんが、選んだ台に座るように。ハマった人は席を立って、別の台を探したり帰ったりします</li><li>お客さんが店に出入りし、店の前の道も人が通るように</li><li>お客さんが集まってぐるぐる回り続けるのを修正</li><li>ジャグラーの音量をそろえて、店内で遠くからも聞こえるように</li><li>精肉店のバイトを1回1時間・時給1,200円・60秒に変更。ミスの差し引きも追加</li></ul><h4>v1.7.0</h4><ul class="how"><li>ジャグラーの設定に「ペカったらオートを止める」を追加</li><li>♪ボタンは、ジャグラーの音量だけを表示</li><li>ボーナス中に、投入口から1枚だけ入れてレバーが引けるのを修正</li><li>このゲームではジャグラーのミッションを廃止</li></ul><h4>v1.6.0</h4><ul class="how"><li>一時離席中の台は、データカウンターに「一時離席中」と表示</li><li>スマホで、メニューなどのボタンが反応しない時があるのを修正</li><li>ジャグラーを打っている時も、後ろのお客さんや台が動くように</li><li>横画面のジャグラーを中央に寄せて、カメラの穴と重ならないように</li><li>縦画面の上がぼやけるのを対策</li><li>メニューボタンをピンクに統一、まわりの音を少し小さく</li></ul><h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
+  news() { this.modal('更新履歴', '<h4>v1.12.0</h4><ul class="how"><li>朝の抽選のあと、自分も番号の所に並んで、列と一緒に入店するように</li><li>台の上のデータカウンターを見やすく。BIG・REG・合成確率・スタート・総回転と、折れ線グラフ・当たり履歴3回を交互に表示</li><li>PCのジャグラーは、左に大きな台、右に差枚のグラフと確率などのデータを表示</li><li>PCは、右クリックを押している間ズーム</li><li>ペカると、近くのお客さんの一部がそちらを見るように</li><li>お客さんは、ボーナス後100G以内で空いたジャグラーや、REGの多い台をねらって座るように</li><li>店内アナウンスを追加（設定でオフにできます）</li><li>外にいても店内の音がもれて聞こえ、ドアが開くと大きくなるように</li><li>バイトに「パーフェクト！」（1gもちがわないと+200円）を追加。「ぴったり」は「上出来」に。お客さんが待つのは12秒まで</li><li>寝ても体力は回復しないように。ゲージの色は50と20で変わります</li><li>大当り中の龍哮に近づくと、ちがう数字が表示されることがあるのを修正</li></ul><h4>v1.11.1</h4><ul class="how"><li>店内のざわめきを、前の音に戻しました</li></ul><h4>v1.11.0</h4><ul class="how"><li>タイトルを「つづきから」と「はじめから」に。設定の「最初からやり直す」はなくなりました</li><li>設定を一般・ジャグラー・龍哮のタブに分けて、横長の画面では横に広く</li><li>タイトル・ホーム・バイト中にBGMを追加</li><li>店内のざわめきを、玉の流れる音や話し声が聞こえる音に作り直し</li><li>お店の横の壁や屋根、となりの建物、通りの続きを追加</li></ul><h4>v1.10.0</h4><ul class="how"><li>時計・体力・お金・ボタンなどの表示を、全体に大きく見やすく</li><li>PCのホーム画面は、右にボタン、左から中央にお店が映るように</li><li>機種の日をやめて、演者の来店・雑誌の取材・実戦ライター・店長おすすめの日を追加</li><li>予定の表示はなくなり、当日の看板と朝の抽選で分かるように</li></ul><h4>v1.9.0</h4><ul class="how"><li>体力を追加。時間や移動、バイトで減り、0になるとゲームオーバー</li><li>自動販売機を作り直し。27本の見本の下のボタンで、飲み物を買えます（売り切れもあり）</li><li>開店前に行くと朝の抽選。10時に番号順で入店し、お客さんも列から入ってきます</li><li>ゲームの1分が現実の3秒に</li><li>お手洗いの間も、ほかの台の回転数・当たり・お客さんの入れかわりが進むように</li><li>バイトは1回3時間・時給1,100円。お客さんは1人15秒まで待ちます</li><li>台データ端末は、画面を直接タップで開くように</li></ul><h4>v1.8.0</h4><ul class="how"><li>歩いているお客さんが、選んだ台に座るように。ハマった人は席を立って、別の台を探したり帰ったりします</li><li>お客さんが店に出入りし、店の前の道も人が通るように</li><li>お客さんが集まってぐるぐる回り続けるのを修正</li><li>ジャグラーの音量をそろえて、店内で遠くからも聞こえるように</li><li>精肉店のバイトを1回1時間・時給1,200円・60秒に変更。ミスの差し引きも追加</li></ul><h4>v1.7.0</h4><ul class="how"><li>ジャグラーの設定に「ペカったらオートを止める」を追加</li><li>♪ボタンは、ジャグラーの音量だけを表示</li><li>ボーナス中に、投入口から1枚だけ入れてレバーが引けるのを修正</li><li>このゲームではジャグラーのミッションを廃止</li></ul><h4>v1.6.0</h4><ul class="how"><li>一時離席中の台は、データカウンターに「一時離席中」と表示</li><li>スマホで、メニューなどのボタンが反応しない時があるのを修正</li><li>ジャグラーを打っている時も、後ろのお客さんや台が動くように</li><li>横画面のジャグラーを中央に寄せて、カメラの穴と重ならないように</li><li>縦画面の上がぼやけるのを対策</li><li>メニューボタンをピンクに統一、まわりの音を少し小さく</li></ul><h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
 };
 
 /* ============================================================
@@ -1849,13 +2010,13 @@ async function boot() {
   $('tVer').textContent = 'v' + APP_VERSION; $('btnCont').disabled = !has; $('title').classList.toggle('has', has); $('tSub').textContent = has ? `${S.day}日目 ／ 所持金 ${fmt(S.cash)}円` : ''; MODE = 'title'; document.body.dataset.mode = 'title'; WORLD.drawBoard(); UI.fill(); $('loading').classList.add('off'); setTimeout(() => $('loading').remove(), 800); UPDATE.check(); last = performance.now(); requestAnimationFrame(loop);
 }
 function loop(t) {
-  requestAnimationFrame(loop); let dt = (t - last) / 1000; last = t; if (!(dt > 0)) return; const rt = Math.min(dt, 1); dt = Math.min(dt, .1); UI.tick(dt); uni.time.value += dt; uni.day.value = MODE === 'title' ? 0 : WORLD.dayLight(); SND.update(dt); if (MODE === 'job') { JOB.update(dt); return; }
+  requestAnimationFrame(loop); let dt = (t - last) / 1000; last = t; if (!(dt > 0)) return; const rt = Math.min(dt, 1); dt = Math.min(dt, .1); UI.tick(dt); uni.time.value += dt; uni.day.value = MODE === 'title' ? 0 : WORLD.dayLight(); SND.update(dt); PA.update(dt); if (MODE === 'job') { JOB.update(dt); return; }
   if (MODE === 'hall' && S.min >= CLOSE && !UI.cl) UI.closing(); if (MODE === 'seat' && S.min >= CLOSE && SEAT.br && !UI.cl) UI.closing();
   LIFE.check();
   /* 時計：現実の3秒で1分。小窓を開いている間は止まる。歩いている間は、体力が少し早く減る */
-  if (!UI.open && !UI.wc && !LIFE.dead && (MODE === 'hall' || MODE === 'seat' && SEAT.br && !SEAT.busy)) { const m = rt * RATE; HALL.advance(m); LIFE.drain(m, MODE === 'hall' && !VEND.on && PLAYER.v > .2 ? 1.35 : 1); }
+  if (!UI.open && !UI.wc && !LIFE.dead && (MODE === 'hall' || MODE === 'seat' && SEAT.br && !SEAT.busy)) { const m = rt * RATE; HALL.advance(m); if (!(MORN.hold() && S.hp <= 5)) LIFE.drain(m, MODE === 'hall' && !VEND.on && PLAYER.v > .2 ? 1.35 : 1); }
   if (MODE === 'seat' && (HALL.hu = (HALL.hu || 0) - dt) < 0) { HALL.hu = .5; UI.hud(); }
-  if (MODE === 'hall') { if (VEND.on) { if (!UI.open) VEND.update(dt); } else if (!UI.open) { PLAYER.update(dt); FOCUS.update(dt); } if ((HALL.hu = (HALL.hu || 0) - dt) < 0) { HALL.hu = .3; UI.hud(); } }
+  if (MODE === 'hall') { if (VEND.on) { if (!UI.open) VEND.update(dt); } else if (!UI.open) { PLAYER.update(dt); if (MORN.hold()) FOCUS.set(null); else FOCUS.update(dt); } if ((HALL.hu = (HALL.hu || 0) - dt) < 0) { HALL.hu = .3; UI.hud(); } }
   try { CROWD.update(dt); } catch (e) { console.warn(e); }
   /* 座っている間、後ろの店内は台に力を回すため控えめに。ジャグラー：1秒に12コマまで（重い端末ではさらに減らす）。龍哮：後ろが見えないので止め絵 */
   let sit = false; if (MODE === 'seat') { SEAT.label(); SEAT.camUpdate(dt); sit = SEAT.blur > 0 && !SEAT.busy && !!SEAT.br; }
@@ -1864,9 +2025,10 @@ function loop(t) {
   if (MODE === 'title') { const a = uni.time.value * .10; fv = port ? 66 : 52; C.position.set(-1.9 + Math.sin(a) * .22, 1.42 + Math.sin(a * .7) * .05, 4.6 - (Math.sin(a * .5) * .5 + .5) * 2.2); C.rotation.set(-.03, Math.sin(a * .8) * .10, 0, 'YXZ'); }
   else if (MODE === 'home') { const a = uni.time.value * .07; wide = !port && innerHeight > 520; fv = port ? 78 : wide ? Math.min(80, Math.atan(.577 * Math.max(1, 2.116 * innerHeight / innerWidth)) * 360 / Math.PI) : 56; C.position.set((port ? .5 : 2.6) + Math.sin(a) * .5, 1.6, port ? 17.6 : wide ? 17.4 : 16.6); C.rotation.set(port ? .02 : .10, Math.sin(a) * .03 + (port ? 0 : .16), 0, 'YXZ'); }
   { const sh = wide ? Math.round(innerWidth * .13) : 0, key = sh ? `${innerWidth}x${innerHeight}` : ''; if (key !== WORLD.shK) { WORLD.shK = key; if (sh) C.setViewOffset(innerWidth, innerHeight, sh, 0, innerWidth, innerHeight); else C.clearViewOffset(); } }
-  if (Math.abs(C.fov - fv) > .1) { C.fov = lerp(C.fov, fv, MODE === 'hall' ? .15 : 1); C.updateProjectionMatrix(); }
+  if (MODE !== 'hall' || UI.open) PLAYER.zoom = false; if (PLAYER.zoom) fv *= .40;
+  if (Math.abs(C.fov - fv) > .1) { C.fov = lerp(C.fov, fv, MODE === 'hall' ? 1 - Math.exp(-dt * 11) : 1); C.updateProjectionMatrix(); }
   if (WORLD.people.dirty) WORLD.seatPeople(); const D = WORLD.L.door, me = MODE === 'hall' && Math.abs(PLAYER.z - D.z) < 2.3 && PLAYER.x > D.x0 - 1 && PLAYER.x < D.x1 + 1, near = (me && !MORN.lock() || WORLD.atDoor()) && (S.min >= OPEN || MODE === 'title'), dk = WORLD.doorK; WORLD.doorK = clamp(dk + (near ? dt * 2.2 : -dt * 1.6), 0, 1); { const g = me && !MORN.lock(); if (g && !WORLD.meD) SND.beep('door'); WORLD.meD = g; } if (dk !== WORLD.doorK) WORLD.dr.forEach(p => { p.position.x = p.userData.x + p.userData.s * smooth(WORLD.doorK) * (WORLD.doorW - .1); });
-  WORLD.anim(dt, uni.time.value); WORLD.walkers(dt, MODE === 'hall' ? PLAYER.x : 99, PLAYER.z); WORLD.updateLamps(); WORLD.render(MODE === 'seat' && !SEAT.busy ? WORLD.low ? .5 : 1 : 0); if (WORLD.low) { SEAT.gap = lerp(SEAT.gap, clamp(Math.max((performance.now() - t0) * .009, (SEAT.da - SEAT.dn) * 8), .08, .6), .15); WORLD.fps.cool = 2; } else if (MODE !== 'title') WORLD.watch(dt); else WORLD.fps.cool = 2;
+  WORLD.anim(dt, uni.time.value); WORLD.walkers(dt, MODE === 'hall' ? PLAYER.x : 99, PLAYER.z); WORLD.updateLamps(); GAZE.update(dt); WORLD.render(MODE === 'seat' && !SEAT.busy ? WORLD.low ? .5 : 1 : 0); if (WORLD.low) { SEAT.gap = lerp(SEAT.gap, clamp(Math.max((performance.now() - t0) * .009, (SEAT.da - SEAT.dn) * 8), .08, .6), .15); WORLD.fps.cool = 2; } else if (MODE !== 'title') WORLD.watch(dt); else WORLD.fps.cool = 2;
 }
-window.__PL = { get S() { return S; }, CROWD, Jug, RYU, HALL, WORLD, PLAYER, UI, SEAT, JOB, FOCUS, SND, VEND, LIFE, MORN, dayInfo, uni, get mode() { return MODE; }, set mode(v) { MODE = v; document.body.dataset.mode = v; }, dayInfo };
+window.__PL = { get S() { return S; }, CROWD, Jug, RYU, HALL, WORLD, PLAYER, UI, SEAT, JOB, FOCUS, SND, PA, GAZE, VEND, LIFE, MORN, dayInfo, uni, get mode() { return MODE; }, set mode(v) { MODE = v; document.body.dataset.mode = v; }, dayInfo };
 boot();
