@@ -13,6 +13,9 @@
     label.tg:has(#s-autoLend){display:none!important}
     #title,.title,[data-scene=title] .ttl{visibility:hidden}
     html,body{overflow:hidden}
+    #btnSpec{line-height:1.2}
+    body[data-lay="land"] #top #btnSpec{order:9;flex-basis:100%}
+    body[data-lay="land"] #btnSpec br{display:none}
   `; document.head.appendChild(css);
   App.lend = function () {
     const d = Save.data; if (!H.pay(R.cost)) { this.toast('お金が足りません…', 1800); return; }
@@ -56,6 +59,9 @@
     resume() { try { App.audio.unlock(); } catch (e) { /* 無視 */ } }
   };
   window.BR = BR;
+  /* 上の段の「データ」の右に、台の説明の紙を開くボタン（タップの扱いは、上の tapFix で全ボタン共通） */
+  const sb = document.createElement('button'); sb.id = 'btnSpec'; sb.setAttribute('aria-label', '遊技・スペック説明'); sb.innerHTML = '遊技・<br>スペック'; $('btnData').after(sb);
+  sb.addEventListener('click', () => { App.holding = false; H.sheet(); });
   $('btnLend').innerHTML = `<b>貸玉</b><small>${R.cost}円 ${R.balls}玉</small>`;
   App.boot().then(() => {
     if (!App.machine) { H.ready(BR); return; }

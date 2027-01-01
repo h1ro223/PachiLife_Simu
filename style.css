@@ -132,3 +132,14 @@ a { color: #ffc79a; }
 @media (orientation: landscape) and (min-width: 600px) { .win.set { width: min(880px, 100%); height: min(100%, 540px); } .pane.on { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 30px; align-items: start; } .pane section + section { margin-top: 0; } .pane[data-p="gen"] section:first-child { grid-row: 1 / 3; } .pane[data-p="slot"], .pane[data-p="pachi"] { grid-template-columns: 1fr 1.25fr; } }
 @media (max-height: 520px) and (orientation: landscape) { .win.set { width: min(880px, 100%); height: 100%; } .win.set h2 { position: absolute; left: 0; top: 0; background: none; padding: 11px 0 0 16px; } #tabs { padding: 5px 58px 0 78px; } #tabs button { min-height: 40px; } .win.set #mF { display: none !important; } }
 @media (min-height: 521px) and (min-width: 900px) and (orientation: landscape) { .win.set { width: min(980px, 100%); } .win.set .scr { font-size: 16.5px; } .win.set .scr h4 { font-size: 14.5px; } .win.set .row small { font-size: 12.5px; } .win.set input[type=range] { width: 52%; } }
+
+/* 台の「遊技・スペック説明」 */
+#sheet { position: fixed; left: 0; right: 0; top: 0; height: var(--vh); z-index: 1000; display: none; flex-direction: column; background: #000f; padding: var(--sat) var(--sar) 0 var(--sal); }
+#sheet.on { display: flex; }
+.sh-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 5px 12px; }
+.sh-bar b { font-size: 14px; white-space: nowrap; } .sh-bar span { flex: 1; font-size: 11px; color: var(--sub); line-height: 1.3; }
+.sh-bar button { flex: none; min-width: 84px; min-height: 40px; border-radius: 10px; font-weight: 700; color: #fff; background: #8d1a1f; border: 1px solid #ffb98a; }
+#sheet .scr { padding: 0 0 calc(16px + var(--sab)); touch-action: pan-x pan-y; }
+#sheet img { display: block; width: min(100%, 620px); height: auto; margin: 0 auto; }
+#sheet.zoom img { width: min(1100px, 230vw); max-width: none; margin: 0; }
+#sheet.err img { display: none; }

@@ -135,7 +135,7 @@
   openModal = function () { H.menu(); };
 /* ボタンは指を離した時に反応させる（置いた時に開くと、離した時のタップで閉じてしまう） */
   for (const [id, f] of [['btnMenu', () => H.menu()], ['btnVolPop', () => H.menu(true)], ['btnPayback', () => H.stepAway()]]) { const v = document.getElementById(id); if (v) for (const t of ['pointerdown', 'click']) v.addEventListener(t, e => { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'click') { audio.ensure(); f(); } }, true); }
-  H.tapFix(document, '#btnMenu, #btnVolPop, #btnPayback, #bonusGraph, .sub-overlay button');
+  H.tapFix(document, '#btnMenu, #btnVolPop, #btnPayback, #btnSpec, #bonusGraph, .sub-overlay button');
   document.addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat) { const o = [...document.querySelectorAll('.sub-overlay')].reverse().find(q => !q.hidden); if (o) o.click(); else H.menu(); } });
 
   /* ---- はじめての人向けの案内：台の状態を見て、次に押す所を丸と矢印で指す ----
@@ -184,6 +184,9 @@
   const ready = () => {
     document.querySelector('.dp-unit').textContent = info.id + '番台'; document.querySelector('.dp-name').textContent = MACHINE.name;
     document.getElementById('btnRent').innerHTML = '貸出<small>1000円 46枚</small>'; document.getElementById('btnPayback').innerHTML = '一時離席';
+    /* 一時離席の右に、台の説明の紙を開くボタン */
+    const sb = document.createElement('button'); sb.className = 'sub-btn'; sb.id = 'btnSpec'; sb.innerHTML = '遊技・スペック<small>説明</small>'; document.getElementById('btnPayback').after(sb);
+    for (const t of ['pointerdown', 'click']) sb.addEventListener(t, e => { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'click') { audio.ensure(); H.sheet(); } }, true);
     const w = document.querySelectorAll('.wallet-item'); w[1].querySelector('.w-label').textContent = 'この台の投資';
     if (w[2]) w[2].querySelector('.w-label').textContent = '財布'; if (w[3]) w[3].style.display = 'none';
     /* 元の画面更新が同じ欄に「回収 0」を書いて点滅していたので、書き先を分ける */
