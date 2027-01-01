@@ -17,6 +17,6 @@ for b,_,f in sorted(os.walk(R)):
     if '/.git' in b or '/tools' in b:continue
     for n in sorted(f):
         p=os.path.relpath(os.path.join(b,n),R)
-        if p.startswith('assets/') and n!='manifest.json' and '/font/' not in p or p.startswith('machines/juggler/') and n.split('.')[-1] in('mp3','png') and not p.endswith('Guide/Reel.png'):
+        if p.startswith('assets/') and n!='manifest.json' and '/font/' not in p and '/snd/' not in p or p.startswith('machines/juggler/') and n.split('.')[-1] in('mp3','png') and not p.endswith('Guide/Reel.png'):
             s=os.path.getsize(R+p);fs.append([p,s]);h.update(open(R+p,'rb').read())
 json.dump(dict(v=h.hexdigest()[:10],total=sum(s for _,s in fs),files=fs),open(R+'assets/manifest.json','w'),separators=(',',':'),ensure_ascii=False);print(len(fs),sum(s for _,s in fs)/1e6,'MB')
