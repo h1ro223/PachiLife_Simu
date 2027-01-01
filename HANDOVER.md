@@ -2,7 +2,7 @@
 
 ## いまの状態
 
-- v1.15.0 を main に反映。途中の作業はなし。次の依頼待ち
+- v1.15.1 を main に反映（バイトの遊び方を毎回表示）。途中の作業はなし。次の依頼待ち
 - 作業ブランチ：`claude/nifty-ritchie-kr6drq`（チャットごとに指定が変わる時は、その指定に従う）
 - 公開ページ：https://h1ro223.github.io/PachiLife_Simu/
 - リポジトリ：https://github.com/h1ro223/PachiLife_Simu
