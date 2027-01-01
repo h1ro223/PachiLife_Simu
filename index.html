@@ -23,12 +23,13 @@
 
 <!-- 店内の表示 -->
 <header id="hud">
-  <div class="day"><small id="hDay"></small><b id="hTime"></b></div>
+  <div class="day"><small id="hDay"></small><b id="hTime"></b><div class="hp"><small>体力</small><span><i></i></span><b></b></div></div>
   <div class="chips">
     <span class="chip cash"><small>財布</small><b id="hCash">0</b>円</span>
     <span class="chip"><small>メダル</small><b id="hMedal">0</b>枚</span>
     <span class="chip"><small>4円玉</small><b id="hB4">0</b>玉</span>
     <span class="chip"><small>1円玉</small><b id="hB1">0</b>玉</span>
+    <span class="chip away" id="hTick" style="display:none"><small id="hTickI"></small>整理券 <b id="hTickN"></b>番</span>
     <span class="chip away" id="hAway" style="display:none"><small>離席中</small><b id="hAwayN"></b>番台</span>
     <span class="chip prize"><small>特殊景品</small><b id="hPrize">0</b>円</span>
   </div>
@@ -40,7 +41,7 @@
 
 <!-- 台に座っている時 -->
 <iframe id="machine" title="遊技台" allow="autoplay"></iframe>
-<nav id="seatbar"><div id="seatName"></div><div class="si"><b id="sTime"></b><b id="sCash"></b></div><button id="btnAuto">オート</button><button id="btnSData">データ</button><button id="btnLeave" class="pri">席を立つ</button></nav>
+<nav id="seatbar"><div id="seatName"></div><div class="si"><b id="sTime"></b><b id="sCash"></b><div class="hp"><small>体力</small><span><i></i></span><b></b></div></div><button id="btnAuto">オート</button><button id="btnSData">データ</button><button id="btnLeave" class="pri">席を立つ</button></nav>
 
 <!-- タイトル -->
 <main id="title">
@@ -64,7 +65,7 @@
 <!-- 1日のすごし方 -->
 <main id="home">
   <div class="hd"><div><small id="oDay"></small><b id="oDate"></b></div><time id="oTime"></time><button id="bMenu" aria-label="メニュー">≡</button></div>
-  <div class="mny"><small>所持金</small><b id="oCash">0</b><span>円</span><p id="oStock"></p></div>
+  <div class="mny"><small>所持金</small><b id="oCash">0</b><span>円</span><p id="oStock"></p><div class="hp"><small>体力</small><span><i></i></span><b></b></div></div>
   <div id="oEv"></div>
   <div class="acts">
     <button id="bHall" class="a1"><i>🎰</i><b>クロードへ行く</b><small></small></button>
