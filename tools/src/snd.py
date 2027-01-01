@@ -1,4 +1,4 @@
-"""BGM3曲と店内のざわめきを作る。使い方: python3 tools/src/snd.py [title|home|job|hall]（numpy と ffmpeg が必要）
+"""BGM3曲を作る。使い方: python3 tools/src/snd.py [title|home|job]（numpy と ffmpeg が必要）
 出力: assets/snd/*.mp3。全部がつなぎ目なしのくり返しで、前後に0.25秒ずつ、のりしろが付く（script.js の SND.loop と同じ値）"""
 import numpy as np,subprocess,sys,os
 R=os.path.dirname(os.path.abspath(__file__))+'/../../';SR=44100;PAD=.25
@@ -142,69 +142,4 @@ def job():
     for t,n in((6,'A5'),(6.5,'C6'),(14,'E5'),(14.5,'G5'),(18,'E6'),(18.5,'D6')):
         for o in(0,64):m.add((t+o)*bt+bt,xylo(mid(n),.3),.10,-.4,.3)
     save('job',m.out(.9),.125,112)
-# ---------------------------------------------------------------- 店内のざわめき
-def dec(p):
-    x=np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','-i',R+p,'-f','f32le','-ac','1','-ar',str(SR),'-'],capture_output=True,check=True).stdout,'<f4').astype(float);return x/(abs(x).max()+1e-9)
-def hall():
-    S=26;m=Mix(S);N=m.n
-    # 1) パチンコ玉：鉄の玉が釘・ガラス・玉どうしに当たる音。台ごとに打ち出しの波がある
-    def ker(modes,dc,ck):
-        t=T(.05);x=sum(a*np.sin(tau*f*t+p)*np.exp(-t/(dc*(4000/f)**.7)) for f,a,p in modes);return x+ck*np.pad(nz(.003,2500,14000,1500),(0,len(t)-int(.003*SR)))
-    pins=[ker([(rng.uniform(2600,4200),.5,0),(rng.uniform(4200,6500),1,1),(rng.uniform(6500,9800),.7,2),(rng.uniform(9800,13000),.3,3)],rng.uniform(.0025,.006),.5) for _ in range(14)]
-    tray=[ker([(rng.uniform(900,1500),.5,0),(rng.uniform(1700,2900),1,1),(rng.uniform(3200,5200),.9,2),(rng.uniform(6000,8500),.4,3)],rng.uniform(.004,.009),.6) for _ in range(8)]
-    lay=lambda ts,K,am,cut,pan,v,w:None
-    def hits(ts,K,sig,cut,pan,v,w):
-        z=np.zeros((len(K),N));np.add.at(z,(rng.integers(0,len(K),len(ts)),(np.asarray(ts)*SR).astype(int)%N),rng.lognormal(0,sig,len(ts)))
-        x=sum(np.fft.irfft(np.fft.rfft(z[i])*np.fft.rfft(K[i],N),N) for i in range(len(K)));m.add(0,filt(x,0,cut,1),v,pan,w)
-    for q in range(12):
-        d=rng.uniform(.25,1);ts=[];on=rng.uniform(0,S);off=rng.uniform(2,6)
-        for s in np.arange(0,S,.6):
-            if (s-on)%S<off:continue
-            s+=rng.normal(0,.03);n=rng.poisson(15);ts+=list(s+.25+rng.gamma(2.2,.42,n))
-        hits(ts,pins,.9,3200+7000*d,rng.uniform(-.9,.9),.050*(.35+d),1.0-.55*d)
-    # 2) 当たりの払い出し：下皿に玉が流れ込むジャラジャラ
-    for s,L,v,p in((1.6,3.4,.9,-.6),(6.2,2.2,.5,.5),(9.4,4.6,.8,.75),(14.8,2.0,.5,-.2),(17.7,4.0,1,-.85),(22.6,2.6,.6,.3)):
-        ts=[]
-        for g in np.arange(0,L,.42):ts+=list(s+g+abs(rng.normal(0,.16,34)))
-        hits(ts,tray,.7,7000,p,.060*v,.6)
-    # 3) スロット：ゲームに入っている台の操作音を、遠くの台として。1ゲーム4.1秒
-    D='machines/juggler/';se={}
-    for t in('ImJ','GoJ','FunJ'):se[t]={k:dec(D+f'{t}/SE/{k}.mp3') for k in('Lever','Stop','MaxBet3','GetGrape8') if os.path.exists(R+D+f'{t}/SE/{k}.mp3')}
-    for q in range(13):
-        k=list(se)[q%3];s=se[k];d=rng.uniform(.15,.8);per=S/6;p=rng.uniform(-.95,.95);o=rng.uniform(0,per);F={n:filt(np.pad(x,(0,400)),150,1300+5200*d,1) for n,x in s.items()};v=.085*(.3+d)
-        for g in range(6):
-            t=o+g*per+rng.normal(0,.12)
-            if rng.random()<.12:continue
-            for n,dt in(('MaxBet3',0),('Lever',.35),('Stop',1.5+rng.uniform(0,.3)),('Stop',2.0+rng.uniform(0,.3)),('Stop',2.5+rng.uniform(0,.3))):
-                if n in F:m.add(t+dt,F[n],v,p,.95-.5*d)
-            if g%3==q%3 and 'GetGrape8' in F:m.add(t+2.9,F['GetGrape8'],v*.9,p,.95-.5*d)
-            # リールの回る低いうなり
-            tt=T(2.2);m.add(t+.45,(np.sin(tau*92*tt)+.5*np.sin(tau*184*tt+1)+.3*filt(rng.standard_normal(len(tt)),200,700))*env(tt,2.2,.12,.15),.007*(.3+d),p,.3)
-    # 4) 台の電子音：パチンコの保留・予告・大当り中の曲が、あちこちで重なる
-    sc=np.array([0,2,4,7,9]);
-    for q in range(15):
-        bpm=rng.uniform(128,176);st=60/bpm/[2,4,3][q%3];key=rng.integers(60,72);s=rng.uniform(0,S);n=int(rng.integers(8,34));d=rng.uniform(.1,.7);p=rng.uniform(-.95,.95);i=rng.integers(0,8);cut=900+3600*d;y=np.zeros(int((n*st+.6)*SR))
-        for g in range(n):
-            i=int(np.clip(i+rng.integers(-2,3),0,11))
-            if rng.random()<.18:continue
-            x=harm(key+12*(i//5)+sc[i%5],st*.8,(lambda k,t,f:(k%2)*k**-1.)if q%2 else(lambda k,t,f:k**-1.3*np.exp(-t*7)),.003,.08);a=int(g*st*SR);y[a:a+len(x)]+=x[:len(y)-a]
-        m.add(s,filt(y,250,cut,1),.030*(.35+d),p,.95-.4*d)
-    for s,p in((4.3,.7),(12.1,-.5),(20.4,.2)):     # 遠くで保留が変わる「キュイン」
-        t=T(.5);m.add(s,np.sin(tau*(900*t+1500*t*t))*np.sin(tau*17*t)**2*env(t,.5,.01,.2),.022,p,1)
-    # 5) 人の声：何を言っているか分からないくらいの話し声
-    V=[(750,1200,2600),(300,2250,3000),(340,1300,2400),(480,1900,2600),(460,850,2600)]
-    for q in range(13):
-        fem=q%3==0;f0=rng.uniform(190,245) if fem else rng.uniform(100,150);d=rng.uniform(.1,.6);p=rng.uniform(-.9,.9);t=rng.uniform(0,S);end=t+S*.8
-        while t<end:
-            n=int(rng.integers(4,13));top=rng.uniform(1.05,1.3)
-            for g in range(n):
-                L=rng.uniform(.085,.17);f=f0*(top-(top-.86)*g/n)*rng.uniform(.96,1.05);F=V[rng.integers(0,5)];sf=1.16 if fem else 1;tt=T(L+.03);x=np.zeros_like(tt);gl=tau*f*(tt+rng.uniform(-.12,.12)*tt*tt)
-                for k in range(1,int(3600/f)):h=k*f;x+=k**-.9*sum(a/(1+((h-F[j]*sf)/w)**2) for j,a,w in((0,1,90),(1,.6,120),(2,.3,170)))*np.sin(k*gl)
-                x*=env(tt,L+.03,.02,.045)
-                if rng.random()<.35:c=nz(.045,2500,6500,45)*.25;x[:len(c)]+=c[:len(x)]
-                m.add(t,x,.034*(.35+d)*(1-.4*g/n),p,.9);t+=L*rng.uniform(.95,1.2)
-            t+=rng.uniform(.4,2.6)
-    # 6) 空調のごく低い音
-    x=filt(rng.standard_normal(N),45,170,1);m.add(0,x/x.std(),.0045,-.4,0);x=filt(rng.standard_normal(N),45,170,1);m.add(0,x/x.std(),.0045,.4,0)
-    save('hall',m.out(.95,220,5200,1.1),.10,112,((300,1),(1200,1),(3200,-3),(9000,-1)))
-for n in sys.argv[1:] or['title','home','job','hall']:globals()[n]()
+for n in sys.argv[1:] or['title','home','job']:globals()[n]()

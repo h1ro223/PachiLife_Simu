@@ -2,15 +2,18 @@
 
 ## いまの状態
 
-- v1.11.0 を main に反映
+- v1.11.1 を main に反映
 - 公開ページ：https://h1ro223.github.io/PachiLife_Simu/
 - リポジトリ：https://github.com/h1ro223/PachiLife_Simu
 - 今後実装予定：パチ屋特集の雑誌（1週間ぶんの来店予定が読める。500円の案）、隣のコンビニ
 
+## v1.11.1 で変えたこと
+- 店内のざわめきは、ユーザーの希望で v1.10.0 までの音（`SND.bed()` がその場で作る8秒のくり返し）に戻した。作り直した版は不採用
+
 ## v1.11.0 で変えたこと
 - **タイトル**: `#btnCont`（つづきから）と `#btnNew`（はじめから）。データがある印は `S.begun`（古いデータは日数や時刻で判断）。上書きは `UI.restart()`（設定 set/jug/ryu だけ残す）
 - **設定**: `UI.settings()` は一般・ジャグラー・龍哮のタブ（`#tabs` / `.pane`）。横長の画面は2列。着席中はその台のタブが最初に開く。「最初からやり直す」は廃止
-- **音**: `assets/snd/` の4つ（title / home / job / hall）は全部自作で、`python3 tools/src/snd.py` で作り直せる。長さは `SND.LEN` と同じにする。作り直したら `SND.loop` の `?v=1` の数字を上げる（`manifest.json` には入れていない。入れると全素材80MBの取り直しになる）。BGMの音量は `S.set.mus`、場面の切りかえは `SND.tune()`
+- **音**: `assets/snd/` の3つ（title / home / job）はBGMで全部自作。`python3 tools/src/snd.py` で作り直せる。長さは `SND.LEN` と同じにする。作り直したら `SND.loop` の `?v=1` の数字を上げる（`manifest.json` には入れていない。入れると全素材80MBの取り直しになる）。BGMの音量は `S.set.mus`、場面の切りかえは `SND.tune()`
 - **外の街**: 店の横・うしろ・屋根、となりの建物、通りの続きは `WORLD.outside()`（材質のゾーンは `out`。昼夜の明るさは `staticMat` の中で計算）
 
 ## v1.10.0 で変えたこと
