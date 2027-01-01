@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.13.0';
 const SAVE_KEY = 'pachilife_save_v1';
 
 /* ============================================================
@@ -78,7 +78,7 @@ function dayInfo(day) {
 const freshSave = () => ({
   v: 1, seed: (Math.random() * 1e9) | 0, day: 1, min: MORNING, hp: 100, tick: null, cash: 5000, medal: 0, b4: 0, b1: 0, prize: 0,
   dayStart: 5000, worked: 0, worktotal: 0, playtotal: 0, best: 0, log: [], halls: null, rolled: 0, begun: 0, volUp: 1, held: 0, jug: null, ryu: null, seen: {}, jobBest: 0,
-  set: { mus: 0.5, bgm: 0.5, se: 0.7, sens: 1, quality: 'auto', invert: false, pa: true }
+  set: { mus: 0.5, bgm: 0.5, se: 0.7, sens: 1, quality: 'auto', invert: false, pa: true, paVol: 1 }
 });
 /* 台ごとの設定（店の設定画面にまとめてある） */
 const JSET = { msgBarOn: false, gogo1Bet: false, easyLever: false, autoCredit: false, bgmOn: true, seOn: true, bgmVol: .85, seVol: .7, autoStopPeka: false };
@@ -165,7 +165,7 @@ const HALL = {
   plot(m) { m.graph.push(Math.round(m.diff)); if (m.graph.length > 240) m.graph = m.graph.filter((_, i) => i % 2 === 0); },
 
   /* ---- 時間を進める（分） ---- */
-  target(t, day) { const ev = dayInfo(day), k = [[600, .42], [660, .5], [780, .52], [960, .56], [1110, .66], [1230, .6], [1290, .42], [1340, .16], [1365, 0]]; let v = 0; for (let i = 1; i < k.length; i++) if (t <= k[i][0]) { v = lerp(k[i - 1][1], k[i][1], clamp((t - k[i - 1][0]) / (k[i][0] - k[i - 1][0]), 0, 1)); break; } const w = dateOf(day).getDay(); return clamp(v * (w === 0 || w === 6 ? 1.18 : 1) * .74 + [0, .05, .15][ev.crowd] - WALKIN, 0, .68 - WALKIN); },
+  target(t, day) { const ev = dayInfo(day), k = [[600, .42], [660, .5], [780, .52], [960, .56], [1110, .66], [1230, .6], [1290, .42], [1340, .16], [1365, 0]]; let v = 0; for (let i = 1; i < k.length; i++) if (t <= k[i][0]) { v = lerp(k[i - 1][1], k[i][1], clamp((t - k[i - 1][0]) / (k[i][0] - k[i - 1][0]), 0, 1)); break; } const w = dateOf(day).getDay(); return clamp(v * (w === 0 || w === 6 ? 1.18 : 1) * .885 + [0, .05, .15][ev.crowd] - WALKIN, 0, .78 - WALKIN); },
   /* 店を開いている間（CROWD.run）は、台のデータは台の動きだけで進む。ここでは人の出入りだけを決める。
      それ以外（バイト中・寝ている間・過去の日）は、計算で一気に進める */
   step(dt, t, day, quick) {
@@ -846,7 +846,7 @@ const WORLD = {
     this.trays = add(tray, vm({ roughness: .42, metalness: .25 }), 60); this.trays.count = 0; this.propAt = at;
     /* 足元の影 */
     const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexShader: 'varying vec2 u; void main(){ u = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.); }', fragmentShader: 'varying vec2 u; void main(){ float d = length(u); float a = smoothstep(1., .05, d); gl_FragColor = vec4(.03, .012, .006, a * .55 + a * a * a * a * .33); }' }); const fg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.shC = add(fg, sm, ms.length); this.shC.renderOrder = 1; ms.forEach((m, i) => this.shC.setMatrixAt(i, M4.compose(V.set(m.cx, .004, m.z), Q.identity(), new THREE.Vector3(.82, 1, .72)))); this.shW = add(fg, sm, 13 + 40); this.shW.renderOrder = 1;
+    this.shC = add(fg, sm, ms.length); this.shC.renderOrder = 1; ms.forEach((m, i) => this.shC.setMatrixAt(i, M4.compose(V.set(m.cx, .004, m.z), Q.identity(), new THREE.Vector3(.82, 1, .72)))); this.shW = add(fg, sm, 17 + 42); this.shW.renderOrder = 1;
   },
   setProps() {
     const c = this._c || (this._c = new THREE.Color()), CC = ['#c81e1e', '#1e4fa0', '#2c7a3c', '#e8e4da', '#241c18', '#d89a20', '#4a2a18']; let n = 0, k = 0; const M = new THREE.Matrix4(); HALL.ms.forEach((m) => { const o = m.occ; if (!o) return; if (o.v % 5 < 3) { this.cans.setMatrixAt(n, this.propAt(m, TYPES[m.type].slot ? -.285 : -.27, .628, .13 + (o.v % 4) * .008)); this.cans.setColorAt(n++, c.set(CC[o.v % 7])); } if (TYPES[m.type].slot && m.diff - o.from > 250) { const q = Math.min(3, 1 + Math.floor((m.diff - o.from) / 900)); for (let j = 0; j < q && k < 60; j++) this.trays.setMatrixAt(k++, this.propAt(m, (o.v % 9 - 4) * .008, 1.991 + j * .097, -.09)); } }); void M;
@@ -857,32 +857,34 @@ const WORLD = {
      （絵を送り直さないので、全台が毎ゲーム変わっても軽く、台の動きとぴったり同時に変わる）。
      「回数・確率」の面と「折れ線グラフ・当たり履歴3回」の面を、時間で交互に出す */
   lamps(add, ms, at) {
-    const cv = document.createElement('canvas'), K = 2.66, CW = 682, HH = 60, BH = 268, HY = Math.ceil((ms.length + 2) / 3) * HH; cv.width = cv.height = 2048; const g = cv.getContext('2d'), FS = 'sans-serif';
+    const cv = document.createElement('canvas'), K = 2.66, CW = 682, HH = 60, BH = 268, HY = Math.ceil((ms.length + 2) / 3) * HH, GH = 47, GY = HY + BH, GC = Math.ceil(GH * K); cv.width = cv.height = 2048; const g = cv.getContext('2d'), FS = 'sans-serif';
     const cell = (x, y, h, f) => { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, CW, h); g.clip(); g.scale(K, K); f(); g.restore(); }, head = (i, f) => cell((i % 3) * CW, Math.floor(i / 3) * HH, HH, f), body = (i, f) => cell((i % 3) * CW, HY + Math.floor(i / 3) * BH, BH, f);
     const T = (t, x, y, px, c, al, w) => { g.fillStyle = c; g.font = `bold ${px}px ${FS}`; g.textAlign = al || 'left'; if (w) g.fillText(t, x, y, w); else g.fillText(t, x, y); };
     /* 上の帯：台番号と機種名 */
-    ms.forEach((m, i) => head(i, () => { g.fillStyle = '#140804'; g.font = 'bold 19px Oswald, sans-serif'; g.textAlign = 'center'; g.fillText(m.id, 27, 18); T(TYPES[m.type].short, 62, 16.5, 13, '#cfe0ff'); }));
+    ms.forEach((m, i) => head(i, () => { g.fillStyle = '#140804'; g.font = 'bold 19px Oswald, sans-serif'; g.textAlign = 'center'; g.fillText(m.id, 27, 18); T(TYPES[m.type].name, 60, 15.8, 11.5, '#cfe0ff', 'left', 192); }));
     head(ms.length, () => T('大当り中！', 62, 17, 14.5, '#fff2c8')); head(ms.length + 1, () => T('一時離席中', 155, 18, 18, '#1a0d00', 'center'));
-    /* 面の文字。0: ジャグラーの回数 1: 龍哮の回数 2・3: グラフと履歴 4: 履歴の種類 */
+    /* 面の文字。0: ジャグラーの回数 1: 龍哮の回数 2: 履歴の種類など */
     const rule = () => { g.fillStyle = '#2b3a5c'; g.fillRect(5, 68, 246, .8); }, low = (p) => { T(p, 5, 89, 12.5, '#a9bbdf'); T('1/', 33, 91, 19, '#7fd4ff'); T('総回転', 131, 89, 12.5, '#a9bbdf'); };
-    body(0, () => { T('BIG', 34, 33, 11.5, '#ff9c8c', 'center'); T('REG', 94, 33, 11.5, '#ffd98a', 'center'); T('スタート', 192, 33, 11.5, '#9df0b4', 'center'); rule(); low('合成'); });
+    body(0, () => { T('BB', 34, 33, 11.5, '#ff9c8c', 'center'); T('RB', 94, 33, 11.5, '#ffd98a', 'center'); T('スタート', 192, 33, 11.5, '#9df0b4', 'center'); rule(); low('合成'); });
     body(1, () => { T('大当り', 62, 33, 11.5, '#ff9c8c', 'center'); T('スタート', 186, 33, 11.5, '#9df0b4', 'center'); rule(); low('確率'); });
-    for (const [i, t] of [[2, '差枚'], [3, '差玉']]) body(i, () => { g.fillStyle = '#04070f'; g.fillRect(5, 26, 142, 70); g.strokeStyle = '#33456b'; g.lineWidth = .8; g.strokeRect(5, 26, 142, 70); g.fillStyle = '#1c2943'; for (let k = 1; k < 4; k++) if (k !== 2) g.fillRect(5, 26 + k * 17.5, 142, .6); for (let k = 1; k < 4; k++) g.fillRect(5 + k * 35.5, 26, .6, 70); g.fillStyle = '#6a7ea8'; g.fillRect(5, 60.6, 142, .9); T(t, 8, 36, 8.5, '#8fa3cc'); T('当たり履歴', 202, 35, 10.5, '#a9bbdf', 'center'); g.fillStyle = '#22304e'; for (let k = 0; k < 3; k++) g.fillRect(153, 40 + k * 19.4, 98, 17.6); });
-    body(4, () => { T('BIG', 2, 15, 13, '#ff7a66'); T('REG', 2, 45, 13, '#ffcf5a'); T('当', 8, 75, 13, '#ff7a66'); T('－', 30, 105, 13, '#6a7ea8'); });
+    body(2, () => { T('BB', 8, 11, 9.5, '#ff6a58', 'center'); T('RB', 8, 31, 9.5, '#ffc83a', 'center'); T('当', 8, 51, 9.5, '#ff6a58', 'center'); T('－', 8, 71, 9.5, '#6a7ea8', 'center'); T('履歴', 2, 92, 10, '#a9bbdf'); T('差枚', 42, 12, 8, '#8fa3cc'); T('差玉', 42, 32, 8, '#8fa3cc'); });
+    /* 折れ線の下じき：目盛りは1000きざみ。いちばん出た（へこんだ）所に合わせて ±1000〜±5000 の5種類 */
+    for (let r = 1; r <= 5; r++) cell(((r - 1) % 3) * CW, GY + Math.floor((r - 1) / 3) * GC, GC, () => { g.fillStyle = '#04070f'; g.fillRect(44, 2, 207, 43); const st = 20 / r, px = r > 2 ? Math.min(8, st * 1.85) : 8.5; g.textBaseline = 'middle'; for (let k = -r; k <= r; k++) { const y = 23.5 - k * st; g.fillStyle = k ? '#22304e' : '#7d90b8'; g.fillRect(44, y - .35, 207, k ? .7 : .9); /* 目盛りが細かい時は、数字を左右2列にずらして大きく書く */ T(String(k * 1000), r > 2 && (k + r) % 2 ? 22 : 42, y + .3, px, k ? '#b4c4e6' : '#f0f4ff', 'right', 21); } g.textBaseline = 'alphabetic'; g.strokeStyle = '#33456b'; g.lineWidth = .8; g.strokeRect(44, 2, 207, 43); });
     /* 数字：上の段がランプ用、下の段が小さい文字用。10番目は「-」 */
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i < 11; i++) { g.font = 'bold 120px DSEG, monospace'; g.fillText(i < 10 ? i : '-', i * 128 + 64, 1790); g.font = 'bold 84px sans-serif'; g.fillText(i < 10 ? i : '-', i * 128 + 64, 1954); }
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = this.aniso; const n = ms.length, q = new THREE.PlaneGeometry(.45, .176), at_ = (k, s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); if (k !== 'iI') a.setUsage(THREE.DynamicDrawUsage); q.setAttribute(k, a); return a; }, id = at_('iI', 2); this.dlN = at_('iN', 4); this.dlH = at_('iH', 1); this.dlK = at_('iK', 3); this.dlK.array.fill(-1); ms.forEach((m, i) => id.setXY(i, i, TYPES[m.type].slot ? 1 : 0));
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = this.aniso; const n = ms.length, q = new THREE.PlaneGeometry(.45, .176), at_ = (k, s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); if (k !== 'iI') a.setUsage(THREE.DynamicDrawUsage); q.setAttribute(k, a); return a; }, id = at_('iI', 2); this.dlN = at_('iN', 4); this.dlH = at_('iH', 1); this.dlK = at_('iK', 4); this.dlK.array.fill(-1); ms.forEach((m, i) => id.setXY(i, i, TYPES[m.type].slot ? 1 : 0));
     /* 折れ線：1台1行、64点（0: 点なし、1〜255: 高さ） */
     this.dlG = new Uint8Array(64 * n); this.dlT = new THREE.DataTexture(this.dlG, 64, n, THREE.RedFormat); this.dlT.unpackAlignment = 1; this.dlT.needsUpdate = true; this.dlS = []; this.dlI = 0;
-    const F = (v) => v.toFixed(8), mt = new THREE.ShaderMaterial({ uniforms: { t: { value: t }, uG: { value: this.dlT }, uT: uni.time }, vertexShader: 'attribute vec2 iI; attribute vec4 iN; attribute float iH; attribute vec3 iK; varying vec2 p, id; varying vec4 n; varying float h; varying vec3 kk; void main(){ p = vec2(uv.x, 1. - uv.y) * vec2(256., 100.); id = iI; n = iN; h = iH; kk = iK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform sampler2D t, uG; uniform float uT; varying vec2 p, id; varying vec4 n; varying float h; varying vec3 kk; vec2 gx, gy;
+    const F = (v) => v.toFixed(8), mt = new THREE.ShaderMaterial({ uniforms: { t: { value: t }, uG: { value: this.dlT }, uT: uni.time }, vertexShader: 'attribute vec2 iI; attribute vec4 iN; attribute float iH; attribute vec4 iK; varying vec2 p, id; varying vec4 n; varying float h; varying vec4 kk; void main(){ p = vec2(uv.x, 1. - uv.y) * vec2(256., 100.); id = iI; n = iN; h = iH; kk = iK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform sampler2D t, uG; uniform float uT; varying vec2 p, id; varying vec4 n; varying float h; varying vec4 kk; vec2 gx, gy;
         vec4 tx(vec2 o, vec2 q){ return textureGrad(t, (o + q * ${F(K)}) / 2048., gx * ${F(K / 2048)}, gy * ${F(K / 2048)}); }
         vec4 head(float i){ i = floor(i + .5); return tx(vec2(mod(i, 3.) * ${CW}., floor(i / 3. + .001) * ${HH}.), clamp(p, vec2(.6), vec2(255.4, 21.6))); }
         vec4 body(float i, vec2 q){ return tx(vec2(mod(i, 3.) * ${CW}., ${HY}. + floor(i / 3. + .001) * ${BH}.), clamp(q, vec2(.6), vec2(255.4, 99.4))); }
+        vec4 grid(float r){ r = floor(r + .5) - 1.; return tx(vec2(mod(r, 3.) * ${CW}., ${GY}. + floor(r / 3. + .001) * ${GC}.), clamp(vec2(p.x, p.y - 22.), vec2(.6), vec2(255.4, ${GH - 1}.))); }
         /* c: 真ん中（al .5 なら右端、-.5 なら左端）、z: 文字の高さ、w: 1文字の幅、row: 数字の段の中心。マイナスは「---」 */
         float num(float v, vec2 c, float z, float w, float row, float em, float al){ bool no = v < -.5; v = floor(abs(v) + .5); float d = no ? 3. : v > 9999.5 ? 5. : v > 999.5 ? 4. : v > 99.5 ? 3. : v > 9.5 ? 2. : 1.; float x = (p.x - c.x) / w + d * (.5 + al), y = (p.y - c.y) / z; if (x < 0. || x >= d || abs(y) > .62) return 0.; float k = d - 1. - floor(x), a = no ? 10. : mod(floor(v / pow(10., k) + .002), 10.), s = em / z; return textureGrad(t, vec2(a * 128. + 64. + (fract(x) - .5) * w * s, row + y * em) / 2048., gx * s / 2048., gy * s / 2048.).a; }
         #define SEG(v, c, z, al) num(v, c, z, (z) * .816, 1790., 120., al)
-        void main(){ gx = dFdx(p); gy = dFdy(p); float aw = step(1.5, h), hot = step(.5, h) - aw, y = p.y / 100., pu = .5 + .5 * sin(uT * 7.); vec3 c = mix(mix(vec3(.0033, .0086, .0296), vec3(.0015, .003, .0091), y), mix(vec3(.195, .007, .0024), vec3(.023, .0012, .0006), y) * (.75 + .5 * pu), hot);
+        void main(){ gx = dFdx(p); gy = dFdy(p); float aw = step(1.5, h), hot = step(.5, h) - aw, rb = step(1.1, h) * hot, bk = hot * id.y * step(.5, fract(uT)), y = p.y / 100., pu = .5 + .5 * sin(uT * 7.); vec3 c = mix(mix(vec3(.0033, .0086, .0296), vec3(.0015, .003, .0091), y), mix(vec3(.195, .007, .0024), vec3(.023, .0012, .0006), y) * (.75 + .5 * pu), hot);
           /* 離席中：青みどりの画面に、オレンジの帯と枠をゆっくり光らせる */
           c = mix(c, mix(vec3(.002, .045, .05), vec3(.001, .012, .016), y), aw); float am = aw * max(step(p.y, 23.), max(max(step(p.x, 3.), step(253., p.x)), step(97., p.y))); c = mix(c, vec3(1., .43, .02) * (.80 + .20 * sin(uT * 3.2)), am);
           if (p.x < 54. && p.y < 22.) c = mix(vec3(1., .195, .06), vec3(1., .645, .068), hot);
@@ -891,16 +893,19 @@ const WORLD = {
           if (p.y < 22.) { vec4 a = head(p.x > 56. && h > .5 ? (aw > .5 ? ${n + 1}. : ${n}.) : id.x); c = c * (1. - a.a) + a.rgb; }
           else if (B < .5) {
             vec4 a = body(id.y > .5 ? 0. : 1., p); c = c * (1. - a.a) + a.rgb; float hit = n.x + n.y;
-            if (id.y > .5) { c = mix(c, A, SEG(n.x, vec2(34., 53.), 24., 0.)); c = mix(c, Y, SEG(n.y, vec2(94., 53.), 24., 0.)); c = mix(c, G, SEG(n.z, vec2(192., 53.), 25., 0.)); }
+            if (id.y > .5) { /* ボーナス中は、当たっている方の数字を点滅させる */ c = mix(c, A, SEG(n.x, vec2(34., 53.), 24., 0.) * (1. - bk * (1. - rb))); c = mix(c, Y, SEG(n.y, vec2(94., 53.), 24., 0.) * (1. - bk * rb)); c = mix(c, G, SEG(n.z, vec2(192., 53.), 25., 0.)); }
             else { c = mix(c, A, SEG(n.x, vec2(62., 53.), 25., 0.)); c = mix(c, G, SEG(n.z, vec2(186., 53.), 25., 0.)); }
-            c = mix(c, C, SEG(hit > .5 ? n.w / hit : -1., vec2(54., 84.), 20., -.5)); c = mix(c, W, SEG(n.w, vec2(250., 84.), 20., .5));
+            /* 合成確率は小数第1位まで */ float pr = floor(n.w / max(hit, 1.) * 10. + .5), ip = floor(pr / 10. + .001), dx = 52. + (ip > 999.5 ? 4. : ip > 99.5 ? 3. : ip > 9.5 ? 2. : 1.) * 13.87;
+            if (hit < .5) c = mix(c, C, SEG(-1., vec2(52., 84.), 17., -.5)); else { c = mix(c, C, max(SEG(ip, vec2(52., 84.), 17., -.5), SEG(mod(pr, 10.), vec2(dx + 3.6, 84.), 17., -.5))); vec2 o = abs(p - vec2(dx + 2., 91.3)) - vec2(1.15); float aa = max(length(vec2(gx.x, gy.y)), .01); c = mix(c, C, 1. - smoothstep(-aa * .5, aa * .5, max(o.x, o.y))); } c = mix(c, W, SEG(n.w, vec2(250., 84.), 20., .5));
           } else {
-            vec4 a = body(id.y > .5 ? 2. : 3., p); c = c * (1. - a.a) + a.rgb;
-            if (p.x > 5. && p.x < 147. && p.y > 26. && p.y < 96.) { float fx = (p.x - 7.) / 138. * 63.; int i = int(clamp(floor(fx), 0., 62.)), r = int(id.x + .5); float u = texelFetch(uG, ivec2(i, r), 0).r * 255., v = texelFetch(uG, ivec2(i + 1, r), 0).r * 255.;
-              if (u > .5 && v > .5 && fx >= 0. && fx <= 63.) { float y0 = 94. - (u - 1.) / 254. * 66., y1 = 94. - (v - 1.) / 254. * 66., m = mix(y0, y1, fx - float(i)), sl = (y1 - y0) * 63. / 138., aa = max(length(vec2(gx.y, gy.y)), .01), d = abs(p.y - m) / sqrt(1. + sl * sl); vec3 L = m < 61.05 ? vec3(.12, 1., .30) : vec3(1., .30, .12);
-                if ((p.y - m) * (p.y - 61.05) < 0.) c = mix(c, L, .16); c = mix(c, L, 1. - smoothstep(1.15 - aa * .5, 1.15 + aa, d)); } }
-            for (int i = 0; i < 3; i++) { float v = i == 0 ? kk.x : i == 1 ? kk.y : kk.z, y0 = 40. + float(i) * 19.4; if (p.x < 153. || p.y < y0 || p.y > y0 + 17.6) continue; float ty = v < -.5 ? 3. : v > 199999.5 ? 2. : v > 99999.5 ? 1. : 0.; vec2 q = vec2(p.x - 156., p.y - y0 - 1.); if (q.x > 0. && q.x < (ty > 2.5 ? 90. : 34.)) { a = body(4., vec2(q.x, clamp(q.y, .5, 17.) + 2. + ty * 30.)); c = c * (1. - a.a) + a.rgb; }
-              if (v > -.5) c = mix(c, ty > .5 && ty < 1.5 ? Y : A, SEG(mod(v, 100000.), vec2(248., y0 + 8.9), 13.5, .5)); }
+            /* 上：差枚の折れ線（赤）。下：当たり履歴3回（左が新しい） */
+            float sl1 = id.y > .5 ? 0. : 1.; vec4 a; if (p.y < 68.) { a = grid(kk.w); c = c * (1. - a.a) + a.rgb; }
+            if (p.x > 44.5 && p.x < 250.5 && p.y > 24. && p.y < 67.) { float fx = (p.x - 46.) / 203. * 63.; int i = int(clamp(floor(fx), 0., 62.)), r = int(id.x + .5); float u = texelFetch(uG, ivec2(i, r), 0).r * 255., v = texelFetch(uG, ivec2(i + 1, r), 0).r * 255.;
+              if (u > .5 && v > .5 && fx >= 0. && fx <= 63.) { float y0 = 65.5 - (u - 1.) / 254. * 40., y1 = 65.5 - (v - 1.) / 254. * 40., m = mix(y0, y1, fx - float(i)), sl = (y1 - y0) * 63. / 203., aa = max(length(vec2(gx.y, gy.y)), .01), d = abs(p.y - m) / sqrt(1. + sl * sl); c = mix(c, vec3(1., .05, .035), 1. - smoothstep(1.0 - aa * .5, 1.0 + aa, d)); } }
+            { vec2 q = p - vec2(46., 24.5); if (q.x > 0. && q.x < 22. && q.y > 0. && q.y < 12.) { a = body(2., q + vec2(40., 2.5 + sl1 * 20.)); c = c * (1. - a.a) + a.rgb; } }
+            if (p.x < 32. && p.y > 74.) { a = body(2., vec2(p.x - 4., clamp(p.y - 76., 0., 18.) + 81.)); c = c * (1. - a.a) + a.rgb; }
+            for (int i = 0; i < 3; i++) { float v = i == 0 ? kk.x : i == 1 ? kk.y : kk.z, x0 = 34. + float(i) * 73.; if (p.x < x0 || p.x > x0 + 71. || p.y < 69.5 || p.y > 98.5) continue; c = vec3(.0105, .0225, .0545); float ty = v < -.5 ? 3. : v > 199999.5 ? 2. : v > 99999.5 ? 1. : 0.; vec2 q = vec2(p.x - x0 - 28., p.y - 70.); if (q.x > 0. && q.x < 20. && q.y < 11.) { a = body(2., vec2(q.x, q.y + 2.5 + ty * 20.)); c = c * (1. - a.a) + a.rgb; }
+              if (v > -.5) c = mix(c, G, SEG(mod(v, 100000.), vec2(x0 + 35.5, 89.5), 15.5, 0.)); }
           }
           gl_FragColor = vec4(c * 1.5, 1.); }` });
     const o = add(q, mt, n); ms.forEach((m, i) => o.setMatrixAt(i, at(m))); this.updateLamps();
@@ -908,14 +913,14 @@ const WORLD = {
   updateLamps() {
     const N = this.dlN, H = this.dlH, Q = this.dlK, a = N.array, h = H.array, kk = Q.array; let c = false, d = false, e = false;
     for (const m of HALL.ms) {
-      const i = m.i, k = i * 4, b = SEAT.away && m === SEAT.m ? 2 : m.bonus ? 1 : 0; if (a[k] !== m.bb || a[k + 1] !== m.rb || a[k + 2] !== m.since || a[k + 3] !== m.g) { a[k] = m.bb; a[k + 1] = m.rb; a[k + 2] = m.since; a[k + 3] = m.g; c = true; } if (h[i] !== b) { h[i] = b; d = true; }
-      /* 当たり履歴：新しい順に3回。BIG=そのまま、REG=+10万、龍哮=+20万 */
-      const L = m.hist.length, sl = TYPES[m.type].slot; for (let j = 0; j < 3; j++) { const q = m.hist[L - 1 - j], v = q ? Math.min(q.g || 0, 9999) + (sl ? q.t === 'RB' ? 100000 : 0 : 200000) : -1; if (kk[i * 3 + j] !== v) { kk[i * 3 + j] = v; e = true; } }
+      const i = m.i, k = i * 4, b = SEAT.away && m === SEAT.m ? 2 : m.bonus ? m.bonus.t === 'RB' ? 1.25 : 1 : 0; if (a[k] !== m.bb || a[k + 1] !== m.rb || a[k + 2] !== m.since || a[k + 3] !== m.g) { a[k] = m.bb; a[k + 1] = m.rb; a[k + 2] = m.since; a[k + 3] = m.g; c = true; } if (h[i] !== b) { h[i] = b; d = true; }
+      /* 当たり履歴：新しい順に3回。BB=そのまま、RB=+10万、龍哮=+20万 */
+      const L = m.hist.length, sl = TYPES[m.type].slot; for (let j = 0; j < 3; j++) { const q = m.hist[L - 1 - j], v = q ? Math.min(q.g || 0, 9999) + (sl ? q.t === 'RB' ? 100000 : 0 : 200000) : -1; if (kk[i * 4 + j] !== v) { kk[i * 4 + j] = v; e = true; } }
     }
     if (c) N.needsUpdate = true; if (d) H.needsUpdate = true; if (e) Q.needsUpdate = true;
     /* 折れ線は、1コマに3台ずつ見て、変わった台だけ作り直す */
     for (let z = 0; z < (this.dlS.length ? 3 : HALL.ms.length); z++) {
-      const m = HALL.ms[this.dlI]; this.dlI = (this.dlI + 1) % HALL.ms.length; const v = m.graph.concat([Math.round(m.diff)]), key = v.length + '/' + Math.round(m.diff / 10); if (this.dlS[m.i] === key) continue; this.dlS[m.i] = key; let mx = 500; for (const q of v) mx = Math.max(mx, Math.abs(q)); mx *= 1.06;
+      const m = HALL.ms[this.dlI]; this.dlI = (this.dlI + 1) % HALL.ms.length; const v = m.graph.concat([Math.round(m.diff)]), key = v.length + '/' + Math.round(m.diff / 10); if (this.dlS[m.i] === key) continue; this.dlS[m.i] = key; let mx = 0; for (const q of v) mx = Math.max(mx, Math.abs(q)); /* 目盛りの幅。±5000をこえた分は、はしで横線になる */ const rg = clamp(Math.ceil(mx / 1000), 1, 5); mx = rg * 1000; if (kk[m.i * 4 + 3] !== rg) { kk[m.i * 4 + 3] = rg; Q.needsUpdate = true; }
       const use = m.g < 1 ? 0 : clamp(Math.ceil(64 * m.g / 800), 2, 64), o = m.i * 64; for (let x = 0; x < 64; x++) { if (x >= use) { this.dlG[o + x] = 0; continue; } const f = x / (use - 1) * (v.length - 1), p = Math.floor(f), y = lerp(v[p], v[Math.min(v.length - 1, p + 1)], f - p); this.dlG[o + x] = 1 + Math.round(clamp(y / mx * .5 + .5, 0, 1) * 254); } this.dlT.needsUpdate = true;
     }
   },
@@ -1007,7 +1012,7 @@ const WORLD = {
         if (vPid > 3.5 && vPid < 4.5) { float st = n3(vec3(atan(vOp.x, vOp.z + .03) * 26., vOp.y * 7., vR * 20.)); cc *= mix(.62, 1.35, st); }
         diffuseColor.rgb = cc * wv;`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n if (vPid > .5 && vPid < 2.5) { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float dt = dot(dx, r1), far = smoothstep(7., 3., length(vViewPosition)); vec3 gr = sign(dt) * (dFdx(fold) * r1 + dFdy(fold) * r2) * .016 * far; normal = normalize(max(abs(dt), 1e-12) * normal - gr); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPid > 3.5 && vPid < 4.5 ? .48 : vPid < .5 ? .55 : .9;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n float aoV = clamp(vAo, 0., 1.); float ao = mix(.22, 1., aoV * aoV) * mix(.55, 1., smoothstep(0., .9, vOp.y)); { vec3 b = max(diffuseColor.rgb, vec3(.001)); vec3 ir = reflectedLight.indirectDiffuse / b; ir = mix(ir, vec3(dot(ir, vec3(.3, .5, .2))) * vec3(1.06, 1., .93), .6); reflectedLight.indirectDiffuse = b * (ir + vec3(.17, .16, .15)) * ao; } reflectedLight.indirectSpecular *= ao * ao; reflectedLight.indirectDiffuse += clamp(diffuseColor.rgb, 0., 1.) * max(vGl, vec3(0.)) * mix(.45, 1., aoV);`).replace('#include <opaque_fragment>', '/* 輪郭の1点だけが光る現象の防止 */ outgoingLight = clamp(outgoingLight, vec3(0.), vec3(.9));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'ppl' + seat; return m; };
     /* 台を見て歩く人は、同じ体を別々に動かせるように複製する */
-    for (const [k, q] of [['w_m1b', 'w_m1'], ['w_m1c', 'w_m1'], ['w_f1b', 'w_f1'], ['w_f1c', 'w_f1'], ['w_st2b', 'w_st2'], ['w_st2c', 'w_st2'], ['w_m1d', 'w_m1'], ['w_f1d', 'w_f1'], ['w_st2d', 'w_st2'], ['w_m1e', 'w_m1'], /* 開店前の列のうしろの方に並ぶ人 */ ['q_m1', 'w_m1'], ['q_f1', 'w_f1'], ['q_st2', 'w_st2']]) { P.geo[k] = P.geo[q].clone(); P.fr[k] = P.fr[q]; }
+    for (const [k, q] of [['w_m1b', 'w_m1'], ['w_m1c', 'w_m1'], ['w_f1b', 'w_f1'], ['w_f1c', 'w_f1'], ['w_st2b', 'w_st2'], ['w_st2c', 'w_st2'], ['w_m1d', 'w_m1'], ['w_f1d', 'w_f1'], ['w_st2d', 'w_st2'], ['w_m1e', 'w_m1'], ['w_f1e', 'w_f1'], ['w_st2e', 'w_st2'], ['w_m1f', 'w_m1'], ['w_f1f', 'w_f1'], /* 開店前の列のうしろの方に並ぶ人 */ ['q_m1', 'w_m1'], ['q_f1', 'w_f1'], ['q_st2', 'w_st2']]) { P.geo[k] = P.geo[q].clone(); P.fr[k] = P.fr[q]; }
     P.seatMat = mat(true); P.walkMat = mat(false); P.inst = {};
     const mk = (k, n, mt) => { const g = P.geo[k]; /* 首の位置：頭のてっぺんから測る */ { const p = g.attributes.position; let top = 0, x = 0, z = 0, c = 0; for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i)); for (let i = 0; i < p.count; i++) if (p.getY(i) > top - .13) { x += p.getX(i); z += p.getZ(i); c++; } g.userData.neck = [0, x / c, z / c, top - .25]; } for (const [a, s] of [['iT', 3], ['iB', 3], ['iH', 3], ['iR', 1], ['iG', 3], ['iL', 4], ['iQ', 3], ['iY', 4]]) g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(n * s), s)); const o = new THREE.InstancedMesh(g, mt, n); o.frustumCulled = false; o.count = 0; this.scene.add(o); return P.inst[k] = o; };
     for (const k in P.geo) mk(k, k[0] === 's' && k[1] === '_' ? 14 : k[0] === 'p' ? 6 : k[0] === 'q' ? 14 : 2, k[0] === 's' && k[1] === '_' || k[0] === 'p' ? P.seatMat : P.walkMat);
@@ -1016,7 +1021,7 @@ const WORLD = {
     P.walk = [
       { k: 'w_st2', look: STAFF, path: [[-1.9, 4.42], [-1.9, -4.9], [-5.6, -5.1], [-5.6, 4.42], [-1.9, 4.42], [2.4, 4.6], [2.9, -4.9], [-1.9, -5.4]], sp: .95 },
       /* お客さん：台を見て探す・座る・席を立つ・店を出入りする・店の前を通りすぎる */
-      ...['w_m1', 'w_f1', 'w_m1b', 'w_f1b', 'w_st2b', 'w_m1c', 'w_f1c', 'w_st2c', /* ここから下は、開店の行列で使う */ 'w_m1d', 'w_f1d', 'w_st2d', 'w_m1e'].map(k => ({ k, br: true, fm: k[2] === 'f' }))
+      ...['w_m1', 'w_f1', 'w_m1b', 'w_f1b', 'w_st2b', 'w_m1c', 'w_f1c', 'w_st2c', /* ここから下は、開店の行列で使う */ 'w_m1d', 'w_f1d', 'w_st2d', 'w_m1e', 'w_f1e', 'w_st2e', 'w_m1f', 'w_f1f'].map(k => ({ k, br: true, fm: k[2] === 'f' }))
     ].map(w => Object.assign(w, { i: 0, x: 99, z: 99, ph: 0, a: 0, stop: 0, q: [], m: null, st: 'off', g: 0 }));
     Object.assign(P.walk[0], { st: 'staff', x: -1.9, z: 4.42, sc: 1 }); this.setPerson('w_st2', 0, -1.9, 0, 4.42, 0, STAFF, 1); this.openWalk();
     this.setPerson('t_m2', 0, -7.0, 0, .0, 0, dress(9)); P.inst.t_m2.count = 0;
@@ -1067,10 +1072,10 @@ const WORLD = {
   /* ---------- 歩く人の道 ----------
      島の間（x=-5.6 と -1.9）はせまい通路、x>0 は広い通路。島の前と後ろの横道は、向きで通る所を分ける */
   LX: [-5.6, -1.9, 1.95],
-  /* 店を開けた時の並び：台を探す人が5人、残りは外 */
+  /* 店を開けた時の並び：台を探す人が7人、残りは外 */
   openWalk() {
     const W = this.people.walk.filter(w => w.br); for (const w of W) this.offWalk(w);
-    [[2, 2.1], [1, -2.2], [0, .2], [2, -1.2], [2, -3.6]].forEach(([l, z], i) => { const w = W[i]; this.wear(w); w.st = 'browse'; w.x = this.LX[l]; w.z = z; w.ln = w.l0 = l; w.stop = i; }); this.people.shut = false; this.ft = 3; this.people.inst[this.people.walk[0].k].count = 1;
+    [[2, 2.1], [1, -2.2], [0, .2], [2, -1.2], [2, -3.6], [2, 3.5], [2, .5]].forEach(([l, z], i) => { const w = W[i]; this.wear(w); w.st = 'browse'; w.x = this.LX[l]; w.z = z; w.ln = w.l0 = l; w.stop = i; }); this.people.shut = false; this.ft = 3; this.people.inst[this.people.walk[0].k].count = 1;
   },
   offWalk(w) { Object.assign(w, { st: 'off', x: 99, z: 99, q: [], m: null, sit: null, tr: null, old: null, mv: false, nl: 0, g: 0, fd: 0, bt: 0, gh: 0, stop: 0, rest: false }); this.people.inst[w.k].count = 0; },
   /* 服・背の高さ・歩く速さを決める。v は座っている時の見た目の番号と同じ */
@@ -1118,11 +1123,11 @@ const WORLD = {
   /* 道のはし（e: -1 左 1 右）まで。左へ行く人は店側、右へ行く人は車道側を歩く */
   street(e) { return e < 0 ? [[-13.5, 8.75 + rnd() * .25]] : [[2.2, 10.2], [15.5, 10.2 + rnd() * .3]]; },
   atDoor() { const W = this.people.walk, D = this.L.door; return !!W && !this.people.shut && W.some(w => w.br && (w.st === 'in' || w.st === 'out' || w.st === 'browse') && Math.abs(w.z - D.z) < 1.5 && w.x > D.x0 && w.x < D.x1); },
-  /* 人の出入り：店内で台を探す人は5人くらい、店の前は1〜2人が通る */
+  /* 人の出入り：店内で台を探す人は8人くらい、店の前は1〜2人が通る */
   flow(dt) {
-    if (MORN.on) { MORN.step(dt); return; } if ((this.ft -= dt) > 0) return; this.ft = 1 + rnd(); const C = this.people.walk.filter(w => w.br), t = S.min, off = C.filter(w => w.st === 'off').slice(C.length - 8 > 0 ? C.filter(w => w.st !== 'off').length >= 8 ? 99 : 0 : 0), br = C.filter(w => w.st === 'browse' || w.st === 'in'), want = t > 1350 ? 0 : t > 1320 ? 2 : 6;
+    if (MORN.on) { MORN.step(dt); return; } if ((this.ft -= dt) > 0) return; this.ft = 1 + rnd(); const C = this.people.walk.filter(w => w.br), t = S.min, off = C.filter(w => w.st === 'off').slice(C.filter(w => w.st !== 'off').length >= 11 ? 99 : 0), br = C.filter(w => w.st === 'browse' || w.st === 'in'), want = t > 1350 ? 0 : t > 1320 ? 2 : 8;
     const come = (st) => { const w = pick(off), e = rnd() < .5 ? -1 : 1; w.x = e < 0 ? -13.5 : 15.5; w.z = e < 0 ? 10.2 + rnd() * .3 : 8.75 + rnd() * .25; w.a = -e * Math.PI / 2; w.fd = 1; this.wear(w); w.sp += .2; w.st = st; w.ln = 2; w.q = st === 'street' ? [[e < 0 ? 15.5 : -13.5, w.z]] : e < 0 ? [[2.3, w.z], [2.75, 8.5], [2.75, 6.6], [2.5 + rnd(), 4.4]] : [[2.75, 8.6], [2.75, 6.6], [2.5 + rnd(), 4.4]]; };
-    if (br.length > want) { const l = br.filter(w => w.st === 'browse' && !w.sit && !w.tr && (!w.mv || want < 6)).sort((a, b) => b.nl - a.nl)[0]; if (l && rnd() < .5) this.leave(l); } else if (br.length < want && off.length && rnd() < .3) come('in'); else if (off.length > 1 && C.filter(w => w.st === 'street').length < 2 && rnd() < .12) come('street');
+    if (br.length > want) { const l = br.filter(w => w.st === 'browse' && !w.sit && !w.tr && (!w.mv || want < 8)).sort((a, b) => b.nl - a.nl)[0]; if (l && rnd() < .5) this.leave(l); } else if (br.length < want && off.length && rnd() < .3) come('in'); else if (off.length > 1 && C.filter(w => w.st === 'street').length < 2 && rnd() < .12) come('street');
     /* 人が多くなったら、いちばんハマっている人があきらめる */
     if (CROWD.run() && HALL.need() < -.6 && rnd() < .14) { const c = HALL.ms.filter(m => m.occ && !m.occ.bye && m !== SEAT.m && m.diff < m.occ.from).sort((a, b) => b.since - a.since)[0]; if (c) { c.occ.bye = 1; c.occ.mv = HALL.moves(c); } }
   },
@@ -1432,14 +1437,15 @@ const LIFE = {
 const MORN = {
   on: false, k: 0, n: 0, i: 0, t: 0, called: false, L: [], GAP: .62, pq: [],
   /* 抽選の人数と番号。同じ日は引き直せない */
-  ticket() { if (!S.tick || S.tick.day !== S.day) { const n = 14 + Math.floor(rnd() * 6) + [0, 6, 15][dayInfo(S.day).crowd]; S.tick = { day: S.day, n: n + 1, k: 1 + Math.floor(rnd() * (n + 1)) }; store(); } return S.tick; },
-  /* 列の道。店の入口のすぐ左から左へのび、のぼりの前後で2回おり返す（s: 先頭からの長さ）。返り値は [x, z, 前の向き] */
+  ticket() { if (!S.tick || S.tick.day !== S.day) { const n = 21 + Math.floor(rnd() * 7) + [0, 8, 17][dayInfo(S.day).crowd]; S.tick = { day: S.day, n: n + 1, k: 1 + Math.floor(rnd() * (n + 1)) }; store(); } return S.tick; },
+  /* 列の道。店の入口のすぐ左から左へのび、のぼりの前後で3回おり返す（s: 先頭からの長さ）。返り値は [x, z, 前の向き] */
   path(s) {
     const A = 6.82, r1 = .30, B = 6.47, r2 = .50, a1 = Math.PI * r1, a2 = Math.PI * r2, xl = .35 - A; if (s < A) return [.35 - s, 8.45, Math.PI / 2]; s -= A;
     if (s < a1) { const t = s / r1; return [xl - Math.sin(t) * r1, 8.75 - Math.cos(t) * r1, Math.PI / 2 + t]; } s -= a1; if (s < B) return [xl + s, 9.05, -Math.PI / 2]; s -= B;
-    if (s < a2) { const t = s / r2; return [xl + B + Math.sin(t) * r2, 9.55 - Math.cos(t) * r2, -Math.PI / 2 - t]; } return [xl + B - (s - a2), 10.05, Math.PI / 2];
+    if (s < a2) { const t = s / r2; return [xl + B + Math.sin(t) * r2, 9.55 - Math.cos(t) * r2, -Math.PI / 2 - t]; } s -= a2; if (s < B) return [xl + B - s, 10.05, Math.PI / 2]; s -= B;
+    if (s < a1) { const t = s / r1; return [xl - Math.sin(t) * r1, 10.35 - Math.cos(t) * r1, Math.PI / 2 + t]; } return [xl + s - a1, 10.65, -Math.PI / 2];
   },
-  /* 自分も、番号の所に並ぶ。歩く体は12人ぶんなので、うしろの人は列だけの体で立ち、前が空いたら歩く体に替わる */
+  /* 自分も、番号の所に並ぶ。歩く体は16人ぶんなので、うしろの人は列だけの体で立ち、前が空いたら歩く体に替わる */
   begin() {
     const T = S.tick, P = WORLD.people; Object.assign(this, { on: true, k: T.k, n: T.n, t: 1.2, i: 0, called: false, L: [], pq: [] });
     /* 開店まで待つ間ものどは渇くが、待っているだけで倒れることはない */ if (S.min < OPEN - 3) { const h = S.hp; LIFE.drain(OPEN - 3 - S.min); S.hp = Math.max(S.hp, Math.min(h, 5)); S.min = OPEN - 3; } HALL.acc = 0;
@@ -1470,7 +1476,7 @@ const MORN = {
     const o = WORLD.people.walk.filter(w => w.br && w.st === 'off'); for (const w of o) { const e = L.find((q, i) => q.q && (i === 0 || w.k.startsWith('w' + q.q.slice(1)))); if (e) { const g = e.g; this.body(e, w); w.g = g; } }
     if (S.min < OPEN || (this.t -= dt) > 0) return; const e = L[0]; if (e.s > .12) return;
     if (e.me) { this.i++; this.called = true; L.shift(); this.pq = [[1.5, 8.5], [2.55, 8.25], [2.7, 7.4], [2.7, 6.3]]; this.t = 1.9; UI.toast(`${this.k}番の方、どうぞ！`); SND.beep('ok'); return; }
-    if (!e.w) return; this.i++; L.shift(); this.t = 1.15 + rnd() * .4; this.enter(e.w);
+    if (!e.w) return; this.i++; L.shift(); this.t = .95 + rnd() * .35; this.enter(e.w);
   },
   /* 自分の動き。見回すのは自由で、曲がり角では体の向きに合わせて視線も回る */
   me(dt) {
@@ -1593,9 +1599,9 @@ const SND = {
     const c = this.ctx; if (!c) return; if (c.state === 'running') this.tune(); const hall = MODE === 'hall', seat = MODE === 'seat', inside = PLAYER.z < 7.7, now = c.currentTime;
     /* 外：ガラスごしに、こもった店内の音がもれる。ドアが開くと、大きくはっきり聞こえる（ドアから離れるほど小さい） */
     const D = WORLD.L && WORLD.L.door, far = D ? Math.hypot(PLAYER.x - (D.x0 + D.x1) / 2, PLAYER.z - D.z) : 9, nearD = clamp(1.15 - far / 9, .45, 1), op = hall && !inside && S.min >= OPEN ? smooth(WORLD.doorK || 0) * nearD : 0, shut = S.min < OPEN ? .4 : 1;
-    const want = (hall ? (inside ? 1 : lerp(.55 * nearD * shut, .95, op)) : seat ? .34 : MODE === 'home' ? .16 : 0) * this.bgv * (S.min < CLOSE ? 1 : .12); this.amb.gain.setTargetAtTime(want, now, hall && !inside ? .18 : .35); this.muf.frequency.setTargetAtTime(hall && inside ? 11000 : hall ? 900 + 6600 * op * op : seat ? 2600 : 700, now, hall && !inside ? .12 : .3);
+    const want = (hall ? (inside ? 1 : lerp(.55 * nearD * shut, .95, op)) : seat ? .34 : MODE === 'home' ? .16 : 0) * this.bgv * (S.min < CLOSE ? 1 : .12) * PA.duck(); this.amb.gain.setTargetAtTime(want, now, hall && !inside ? .18 : .35); this.muf.frequency.setTargetAtTime(hall && inside ? 11000 : hall ? 900 + 6600 * op * op : seat ? 2600 : 700, now, hall && !inside ? .12 : .3);
     /* 目の前の台の音。座っている時は、まわりの台の音を少しこもらせて控えめに鳴らす */
-    const leak = hall && !inside && S.min >= OPEN, nw = (hall || seat) && (inside || leak) && S.min < CLOSE ? Math.round(this.bgv * (seat ? .47 : leak ? .5 + 1.0 * op : 1.8) * 50) / 50 : 0; if (nw !== this.nw) { this.nw = nw; this.nb.gain.setTargetAtTime(nw, now, hall ? .12 : .05); } const nq = seat ? 5200 : leak ? Math.round((1000 + 7000 * op * op) / 200) * 200 : 20000; if (nq !== this.nq) { this.nq = nq; this.nf.frequency.setTargetAtTime(nq, now, .1); } if (c.state === 'running') { this.music((hall || seat) && (inside || leak)); this.hum(); }
+    const leak = hall && !inside && S.min >= OPEN, nw = (hall || seat) && (inside || leak) && S.min < CLOSE ? Math.round(this.bgv * (seat ? .47 : leak ? .5 + 1.0 * op : 1.8) * PA.duck() * 50) / 50 : 0; if (nw !== this.nw) { this.nw = nw; this.nb.gain.setTargetAtTime(nw, now, hall ? .12 : .05); } const nq = seat ? 5200 : leak ? Math.round((1000 + 7000 * op * op) / 200) * 200 : 20000; if (nq !== this.nq) { this.nq = nq; this.nf.frequency.setTargetAtTime(nq, now, .1); } if (c.state === 'running') { this.music((hall || seat) && (inside || leak)); this.hum(); }
   }
 };
 
@@ -1603,37 +1609,42 @@ const SND = {
  * 07b. 店内アナウンス（チャイムは自作の音、声はスマホ・ブラウザの読み上げ機能）
  * ============================================================ */
 const PA = {
-  t: 14, gap: 0, last: -1, day: 0, done: {}, hot: new Set(), timer: 0, ready: false,
+  t: 14, gap: 0, last: -1, day: 0, done: {}, timer: 0, ready: false, talk: 0,
   LINES: [
-    'いらっしゃいませ。本日も、クロードへご来店いただきまして、誠にありがとうございます。',
-    '貴重品や、カードの取り忘れには、くれぐれもご注意くださいませ。',
-    'お席を離れる際は、貴重品をお持ちになって、お近くの係員までお声がけくださいませ。',
-    'お車に、お子様を残してのご遊技は、固くお断りいたします。',
-    'パチンコ・パチスロは、適度に楽しむ遊びです。のめり込みに、ご注意くださいませ。',
-    'まだまだ、チャンス台がございます。どうぞごゆっくり、お楽しみくださいませ。',
-    'ただいま店内、大変盛り上がっております。お好みの台で、ごゆっくりお楽しみくださいませ。'
+    'いらっしゃいませ。本日も、クロードへご来店いただきまして、誠にありがとうございます。どうぞごゆっくり、お楽しみくださいませ。',
+    '18歳未満のお客様のご入場、およびご遊技は、法律により固く禁じられております。また、お車の中に小さなお子様を残したままのご遊技は、絶対におやめください。',
+    'お客様にお願い申し上げます。遊技台のガラス面、およびボタン・レバーへの強打はご遠慮ください。台の故障の原因となりますほか、周りのお客様のご迷惑となりますので、ご理解とご協力をお願いいたします。',
+    'お客様にお願い申し上げます。店内での置き引き、盗難には、くれぐれもご注意ください。貴重品は、お手元から離さず、お客様ご自身で管理くださいますよう、お願いいたします。',
+    'お客様にご案内申し上げます。お食事やご休憩などで、お席を離れる際は、お近くの係員までお声がけください。長時間の離席は、他のお客様のご迷惑となりますので、ご遠慮くださいますよう、お願いいたします。',
+    'お客様にお願い申し上げます。当店の遊技フロアは、全席禁煙となっております。おタバコをお吸いになるお客様は、店内の喫煙ブースをご利用くださいますよう、ご協力をお願いいたします。',
+    'お客様にご案内申し上げます。ご遊技を終了される際は、カードや景品のお取り忘れがございませんよう、今一度、お手元をご確認くださいませ。'
   ],
+  END: 'お客様にご案内申し上げます。まもなく閉店の時刻となります。お取り忘れ、お忘れ物などございませんよう、お足元にお気をつけてお帰りくださいませ。なお、延長遊技は承っておりませんので、あらかじめご了承ください。皆様のまたのご来店を、スタッフ一同、心よりお待ちしております。',
   ok: () => S.set.pa !== false && !!window.speechSynthesis && !!window.SpeechSynthesisUtterance,
   /* iPhoneは、画面をさわった時に一度だけ空の声を出しておかないと、あとで話せない */
   prime() { if (this.ready || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return; this.ready = true; try { const u = new SpeechSynthesisUtterance(' '); u.lang = 'ja-JP'; u.volume = 0; speechSynthesis.speak(u); speechSynthesis.getVoices(); } catch (e) { /* 話せない端末 */ } },
   voice() { const v = (speechSynthesis.getVoices() || []).filter(q => /^ja/i.test(q.lang)); for (const k of [/O-?ren|Kyoko/i, /Nanami|Haruka|Ayumi|Sayaka/i, /Google/i]) { const f = v.find(q => k.test(q.name)); if (f) return f; } return v[0] || null; },
   /* ピンポンパンポン */
-  chime(up) { const c = SND.ctx; if (!c || c.state !== 'running') return; const g0 = c.createGain(); g0.gain.value = this.vol() * .16; g0.connect(c.destination); (up ? [659, 523, 587, 784] : [784, 659, 523, 392]).forEach((f, i) => { const a = c.currentTime + .03 + i * .36; for (const [m, v] of [[1, 1], [2, .22], [3, .08]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(v, a + .008); g.gain.exponentialRampToValueAtTime(.001, a + 1.3); o.connect(g); g.connect(g0); o.start(a); o.stop(a + 1.35); } }); },
-  vol: () => clamp(S.set.bgm * 1.5, 0, 1) * (MODE === 'seat' ? .6 : 1),
+  chime(up) { const c = SND.ctx; if (!c || c.state !== 'running') return; const g0 = c.createGain(); g0.gain.value = this.vol() * .26; g0.connect(c.destination); (up ? [659, 523, 587, 784] : [784, 659, 523, 392]).forEach((f, i) => { const a = c.currentTime + .03 + i * .36; for (const [m, v] of [[1, 1], [2, .22], [3, .08]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(v, a + .008); g.gain.exponentialRampToValueAtTime(.001, a + 1.3); o.connect(g); g.connect(g0); o.start(a); o.stop(a + 1.35); } }); },
+  vol: () => clamp(S.set.paVol, 0, 1) * (MODE === 'seat' ? .9 : 1),
+  /* 流れている間は、店内の音を少し下げて聞き取りやすくする（talk: 残りの秒数の上限） */
+  duck() { return this.talk > 0 ? .45 : 1; },
+  /* 長い文は途中で切れる端末があるので、1文ずつ順に話す */
   say(t) {
-    if (!this.ok() || this.vol() < .02) return false; this.gap = 24; this.chime(true); clearTimeout(this.timer);
-    this.timer = setTimeout(() => { if (!this.here() || !this.ok()) return; try { const u = this.u = new SpeechSynthesisUtterance(t), v = this.voice(); u.lang = 'ja-JP'; if (v) u.voice = v; u.rate = .96; u.pitch = 1.12; u.volume = this.vol(); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* 話せない端末 */ } }, 1750); return true;
+    if (!this.ok() || this.vol() < .02) return false; const L = t.match(/[^。！]+[。！]?/g) || [t]; this.talk = 4 + t.length * .24; this.gap = this.talk + 12; this.chime(true); clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = 0; if (!this.here() || !this.ok()) { this.talk = 0; return; }
+      try { const v = this.voice(), U = this.u = L.map(q => { const u = new SpeechSynthesisUtterance(q); u.lang = 'ja-JP'; if (v) u.voice = v; u.rate = .96; u.pitch = 1.12; u.volume = this.vol(); return u; }); U[U.length - 1].onend = () => { if (this.u === U) { this.u = null; this.talk = 0; } }; speechSynthesis.cancel(); U.forEach(u => speechSynthesis.speak(u)); } catch (e) { this.talk = 0; /* 話せない端末 */ }
+    }, 1750); return true;
   },
-  stop() { clearTimeout(this.timer); this.timer = 0; if (this.u) { this.u = null; try { speechSynthesis.cancel(); } catch (e) { /* 無視 */ } } },
+  stop() { clearTimeout(this.timer); this.timer = 0; this.talk = 0; if (this.u) { this.u = null; try { speechSynthesis.cancel(); } catch (e) { /* 無視 */ } } },
   /* 店の中にいる時だけ流す */
   here: () => (MODE === 'hall' && PLAYER.z < 7.7 || MODE === 'seat') && S.min >= OPEN && S.min < CLOSE && !document.hidden && !LIFE.dead,
   update(dt) {
-    if (!this.here()) { if (this.u || this.timer) this.stop(); this.t = Math.max(this.t, 8); this.hot.clear(); this.seen = false; return; } this.gap -= dt; this.t -= dt; if (this.day !== S.day) { this.day = S.day; this.done = {}; }
-    /* いま始まったBIG・大当り（店に入った時に、もう始まっていた分は数えない） */
-    let big = null; for (const m of HALL.ms) { if (m.bonus && m.bonus.t === 'BB') { if (!this.hot.has(m.id)) { this.hot.add(m.id); if (this.seen) big = m; } } else this.hot.delete(m.id); } this.seen = true; if (this.gap > 0) return;
-    if (S.min > CLOSE - 20 && !this.done.end) { this.done.end = 1; this.t = 60; this.say('本日もご来店いただき、誠にありがとうございます。まもなく、閉店のお時間でございます。'); return; }
-    if (big && rnd() < (big === SEAT.m ? .6 : .22)) { this.t = Math.max(this.t, 45); this.say(TYPES[big.type].slot ? `おめでとうございます！${big.id}番台のお客様、ビッグスタートです！` : `おめでとうございます！${big.id}番台のお客様、大当たりスタートです！`); return; }
-    if (this.t > 0) return; this.t = 75 + rnd() * 75; const ev = dayInfo(S.day), g = ev.who && ev.k !== 'mag'; if (g && (!this.done.ev || rnd() < .2)) { this.done.ev = 1; this.say(`本日は、${ev.who}さんが来店中です。どうぞお楽しみくださいませ。`); return; }
+    if (!this.here()) { if (this.u || this.timer) this.stop(); this.t = Math.max(this.t, 8); return; } this.gap -= dt; this.t -= dt; this.talk = Math.max(0, this.talk - dt); if (this.day !== S.day) { this.day = S.day; this.done = {}; }
+    if (this.gap > 0) return;
+    if (S.min > CLOSE - 20 && !this.done.end) { this.done.end = 1; this.t = 60; this.say(this.END); return; }
+    if (this.t > 0) return; this.t = 75 + rnd() * 75; const ev = dayInfo(S.day), g = ev.who && ev.k !== 'mag'; if (g && (!this.done.ev || rnd() < .2)) { this.done.ev = 1; this.say(`お客様にご案内申し上げます。本日は、${ev.who}さんが、当店にご来店中でございます。どうぞごゆっくり、お楽しみくださいませ。`); return; }
     let i = this.done.hi ? Math.floor(rnd() * this.LINES.length) : 0; this.done.hi = 1; if (i === this.last) i = (i + 1) % this.LINES.length; this.last = i; this.say(this.LINES[i]);
   }
 };
@@ -1729,7 +1740,7 @@ const FOCUS = {
   },
   draw() {
     const e = $('prompt'), c = this.cur; if (!c) { e.classList.remove('on'); return; } e.classList.add('on');
-    if (c.m) { const m = c.m, T = TYPES[m.type]; $('pT').innerHTML = `<b>${m.id}</b>${T.short}${m.occ && m.occ.v === STARV ? `<em>★${dayInfo(S.day).who} 実戦中</em>` : ''}`; $('pD').innerHTML = T.slot ? `BIG <i class="r">${m.bb}</i> REG <i class="y">${m.rb}</i> スタート <i class="g">${m.since}</i> 総 <i>${m.g}</i> 合成 <i>${probStr(m)}</i>` : `大当り <i class="r">${m.bb}</i> 総 <i>${m.g}</i> スタート <i class="g">${m.since}</i>`; const w = SEAT.word(m); $('pA').textContent = w[0]; $('pA').classList.toggle('dis', !w[1]); $('pA').style.display = $('pB').style.display = ''; }
+    if (c.m) { const m = c.m, T = TYPES[m.type]; $('pT').innerHTML = `<b>${m.id}</b>${T.short}${m.occ && m.occ.v === STARV ? `<em>★${dayInfo(S.day).who} 実戦中</em>` : ''}`; $('pD').innerHTML = T.slot ? `BB <i class="r">${m.bb}</i> RB <i class="y">${m.rb}</i> スタート <i class="g">${m.since}</i> 総 <i>${m.g}</i> 合成 <i>${probStr(m)}</i>` : `大当り <i class="r">${m.bb}</i> 総 <i>${m.g}</i> スタート <i class="g">${m.since}</i>`; const w = SEAT.word(m); $('pA').textContent = w[0]; $('pA').classList.toggle('dis', !w[1]); $('pA').style.display = $('pB').style.display = ''; }
     else { const s = SPOT[c.k]; $('pT').textContent = s.t; $('pD').textContent = s.d || ''; $('pA').textContent = s.b; $('pA').style.display = s.b ? '' : 'none'; $('pA').classList.remove('dis'); $('pB').style.display = 'none'; }
   },
   act() { if (VEND.on) { VEND.close(); return; } const c = this.cur; if (!c) return; SND.beep('ui'); if (c.m) { if (c.m.occ) { UI.toast('ほかのお客さんが遊技中です'); return; } SEAT.go(c.m); } else SPOT[c.k].f(); }
@@ -1807,7 +1818,7 @@ window.PLHall = {
   played(n) { const m = SEAT.m, b = SEAT.br; if (!m || !b) return; S.playtotal += n; SEAT.sync(); if (b.kind === 'slot') { if (!SEAT.away) S.medal = b.state.mochi + b.state.credit + (b.state.replayPending ? 0 : b.state.bet); if (n) { HALL.gr = (HALL.gr || 0) + n; if (HALL.gr >= 50) { HALL.gr = 0; m.graph.push(Math.round(m.diff)); } } } else S[stockKey(m.type)] = b.data.balls; if ((SEAT.sv = (SEAT.sv || 0) + 1) % 8 === 0) store(); UI.hud(); },
   tick() { const m = SEAT.m, b = SEAT.br; if (m && b && b.kind === 'pachi') S[stockKey(m.type)] = b.data.balls; UI.hud(); },
   /* ボーナスが始まった時・終わった時（ペカっただけでは呼ばない） */
-  lamp(on) { const m = SEAT.m; if (m) m.bonus = on ? { t: 'BB', left: 99 } : null; },
+  lamp(on, t) { const m = SEAT.m; if (m) m.bonus = on ? { t: t === 'RB' ? 'RB' : 'BB', left: 99 } : null; },
   /* ペカった時（まわりのお客さんが見る） */
   peka() { if (SEAT.m) GAZE.peka(SEAT.m); },
   /* PCの右側に出すデータ用：座るまでの差枚と、その折れ線 */
@@ -1929,31 +1940,31 @@ const UI = {
   /* list: 台データ端末の一覧から開いた時（座るボタンは出さず、一覧へ戻れる） */
   machine(m, list) {
     const T = TYPES[m.type], sl = T.slot; const tile = (l, v, c) => `<div><small>${l}</small><b class="${c || ''}">${v}</b></div>`;
-    const occ = !!m.occ, body = () => { const h = m.hist.slice(-10).reverse(); return `<div class="tiles">${sl ? tile('BIG', m.bb, 'r') + tile('REG', m.rb, 'y') : tile('大当り', m.bb, 'r')}${tile('総回転', fmt(m.g))}${tile('スタート', m.since, 'g')}${sl ? tile('BIG確率', m.bb ? '1/' + Math.round(m.g / m.bb) : '---') + tile('REG確率', m.rb ? '1/' + Math.round(m.g / m.rb) : '---') : ''}${tile('合成', probStr(m))}</div><div class="grw">${graphSVG(m.graph.concat([Math.round(m.diff)]), 300, 90)}</div>
-      <h4>当たり履歴（新しい順）</h4><div class="hist">${h.length ? h.map(x => `<span class="${x.t}">${sl ? (x.t === 'BB' ? 'BIG' : 'REG') : '当'}<b>${x.g}</b></span>`).join('') : '<em>まだありません</em>'}</div><h4>過去のデータ</h4><table><tr><th></th><th>${sl ? 'BIG' : '大当り'}</th>${sl ? '<th>REG</th>' : ''}<th>総回転</th><th>差${sl ? '枚' : '玉'}</th></tr>${m.log.map((l, i) => `<tr><td>${i + 1}日前</td><td>${l.bb}</td>${sl ? `<td>${l.rb}</td>` : ''}<td>${fmt(l.g)}</td><td class="${l.diff >= 0 ? 'plus' : 'minus'}">${sgn(l.diff)}</td></tr>`).join('')}</table>`; };
+    const occ = !!m.occ, body = () => { const h = m.hist.slice(-10).reverse(); return `<div class="tiles">${sl ? tile('BB', m.bb, 'r') + tile('RB', m.rb, 'y') : tile('大当り', m.bb, 'r')}${tile('総回転', fmt(m.g))}${tile('スタート', m.since, 'g')}${sl ? tile('BB確率', m.bb ? '1/' + Math.round(m.g / m.bb) : '---') + tile('RB確率', m.rb ? '1/' + Math.round(m.g / m.rb) : '---') : ''}${tile('合成', probStr(m))}</div><div class="grw">${graphSVG(m.graph.concat([Math.round(m.diff)]), 300, 90)}</div>
+      <h4>当たり履歴（新しい順）</h4><div class="hist">${h.length ? h.map(x => `<span class="${x.t}">${sl ? (x.t === 'BB' ? 'BB' : 'RB') : '当'}<b>${x.g}</b></span>`).join('') : '<em>まだありません</em>'}</div><h4>過去のデータ</h4><table><tr><th></th><th>${sl ? 'BB' : '大当り'}</th>${sl ? '<th>RB</th>' : ''}<th>総回転</th><th>差${sl ? '枚' : '玉'}</th></tr>${m.log.map((l, i) => `<tr><td>${i + 1}日前</td><td>${l.bb}</td>${sl ? `<td>${l.rb}</td>` : ''}<td>${fmt(l.g)}</td><td class="${l.diff >= 0 ? 'plus' : 'minus'}">${sgn(l.diff)}</td></tr>`).join('')}</table>`; };
     const wd = SEAT.word(m); this.modal(`${m.id}番台　${T.short}`, body(), list ? [['一覧へ戻る', () => { setTimeout(() => this.allData(list), 0); }], ['とじる', null, 'sec']] : MODE === 'hall' ? [[m.occ ? 'ほかのお客さんが遊技中' : wd[0] === '座る' ? 'この台に座る' : wd[0], () => { if (!wd[1]) return false; const near = Math.hypot(m.x + m.d * .9 - PLAYER.x, m.z - PLAYER.z) < 3.4; if (!near) { this.toast('台の近くまで行ってから座ろう'); return; } setTimeout(() => SEAT.go(m), 0); }, wd[1] ? 'pri' : 'dis'], ['とじる', null, 'sec']] : [['とじる', null]]);
     this.track(() => [m.bb, m.rb, m.g, m.since, !!m.occ].join(), () => { if (!!m.occ !== occ && MODE === 'hall') { this.machine(m, list); return null; } return body(); });
   },
-  allData(tab) { tab = tab || 'aime'; const G = { aime: 'ネオアイム', gogo: 'ゴーゴー3', funky2: 'ファンキー2', god: 'ゴッド', ryu: '龍哮' }, l = HALL.ms.filter(m => tab === 'ryu' ? !TYPES[m.type].slot : m.type === tab), sl = tab !== 'ryu', body = () => `<div class="tabs">${Object.entries(G).map(([k, v]) => `<button data-k="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><table class="all"><tr><th>台</th><th>${sl ? 'BIG' : '大当り'}</th>${sl ? '<th>REG</th>' : ''}<th>総回転</th><th>合成</th><th>昨日</th></tr>${l.map(m => `<tr data-id="${m.id}"><td><b>${m.id}</b>${m.occ ? '<i>●</i>' : ''}</td><td>${m.bb}</td>${sl ? `<td>${m.rb}</td>` : ''}<td>${fmt(m.g)}</td><td>${probStr(m)}</td><td class="${(m.log[0] || { diff: 0 }).diff >= 0 ? 'plus' : 'minus'}">${sgn((m.log[0] || { diff: 0 }).diff)}</td></tr>`).join('')}</table><p class="sub">● は遊技中。行をタップすると、くわしいデータが見られます</p>`, bind = () => { $('mB').querySelectorAll('.tabs button').forEach(b => { b.onclick = () => this.allData(b.dataset.k); }); $('mB').querySelectorAll('tr[data-id]').forEach(r => { r.onclick = () => this.machine(HALL.by.get(+r.dataset.id), tab); }); }; this.modal('台データ端末', body(), [['とじる', null]]); bind(); this.track(() => l.map(m => [m.bb, m.rb, m.g, !!m.occ].join()).join(), body, bind); },
+  allData(tab) { tab = tab || 'aime'; const G = { aime: 'ネオアイム', gogo: 'ゴーゴー3', funky2: 'ファンキー2', god: 'ゴッド', ryu: '龍哮' }, l = HALL.ms.filter(m => tab === 'ryu' ? !TYPES[m.type].slot : m.type === tab), sl = tab !== 'ryu', body = () => `<div class="tabs">${Object.entries(G).map(([k, v]) => `<button data-k="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><table class="all"><tr><th>台</th><th>${sl ? 'BB' : '大当り'}</th>${sl ? '<th>RB</th>' : ''}<th>総回転</th><th>合成</th><th>昨日</th></tr>${l.map(m => `<tr data-id="${m.id}"><td><b>${m.id}</b>${m.occ ? '<i>●</i>' : ''}</td><td>${m.bb}</td>${sl ? `<td>${m.rb}</td>` : ''}<td>${fmt(m.g)}</td><td>${probStr(m)}</td><td class="${(m.log[0] || { diff: 0 }).diff >= 0 ? 'plus' : 'minus'}">${sgn((m.log[0] || { diff: 0 }).diff)}</td></tr>`).join('')}</table><p class="sub">● は遊技中。行をタップすると、くわしいデータが見られます</p>`, bind = () => { $('mB').querySelectorAll('.tabs button').forEach(b => { b.onclick = () => this.allData(b.dataset.k); }); $('mB').querySelectorAll('tr[data-id]').forEach(r => { r.onclick = () => this.machine(HALL.by.get(+r.dataset.id), tab); }); }; this.modal('台データ端末', body(), [['とじる', null]]); bind(); this.track(() => l.map(m => [m.bb, m.rb, m.g, !!m.occ].join()).join(), body, bind); },
 
   /* ---- メニュー ---- */
   menu() {
     const h = MODE === 'hall', seat = MODE === 'seat' && SEAT.br, sl = seat && SEAT.br.kind === 'slot', L = [];
     if (seat) { L.push(['xSet', '設定'], ...(sl ? [['xM_help', 'リール配列・小役一覧'], ['xM_sound', 'サウンドルーム']] : [['xM_guide', '龍哮の遊び方'], ['xM_data', '龍哮の信頼度・出玉データ']]), ['xMine', 'この台のデータ'], ['xLog', '収支の記録'], ['xHow', 'パチライフの遊び方'], ['xLeave', '席を立つ']); }
-    else L.push(...(h ? [['xHome', '今日は帰る（外へ）'], ['xData', '全台のデータ']] : []), ['xLog', '収支の記録'], ['xHow', '遊び方'], ['xSet', '設定'], ...(h ? [] : [['xNews', '更新履歴']]));
+    else L.push(...(h ? [['xHome', '今日は帰る（外へ）'], ['xData', '全台のデータ']] : []), ['xLog', '収支の記録'], ['xHow', '遊び方'], ['xSet', '設定'], ...(h ? [] : [['xNews', '更新履歴'], ['xTitle', 'タイトル画面へ']]));
     this.modal('メニュー', `<div class="list">${L.map(([i, t]) => `<button id="${i}">${t}</button>`).join('')}</div>`, [['とじる', null, 'sec']]);
-    const F = { xHome: () => { this.close(true); this.goHome(); }, xData: () => this.allData(), xLog: () => this.log(), xHow: () => this.how(), xSet: () => this.settings(), xNews: () => this.news(), xMine: () => { SEAT.sync(); this.machine(SEAT.m); }, xLeave: () => { this.close(true); SEAT.ask(); } };
+    const F = { xHome: () => { this.close(true); this.goHome(); }, xData: () => this.allData(), xLog: () => this.log(), xHow: () => this.how(), xSet: () => this.settings(), xNews: () => this.news(), xTitle: () => { this.close(true); this.toTitle(); }, xMine: () => { SEAT.sync(); this.machine(SEAT.m); }, xLeave: () => { this.close(true); SEAT.ask(); } };
     for (const [i] of L) $(i).onclick = () => { SND.beep('ui'); if (F[i]) F[i](); else { this.close(true); SEAT.br.open(i.slice(3)); } };
   },
   log() { const p = S.log.reduce((a, l) => a + l.play, 0), w = S.log.reduce((a, l) => a + l.work, 0), g = [0]; S.log.slice().reverse().forEach(l => g.push(g[g.length - 1] + l.play)); this.modal('収支の記録', `<div class="tiles"><div><small>ホール収支（通算）</small><b class="${p >= 0 ? 'plus' : 'minus'}">${sgn(p)}</b></div><div><small>バイト代（通算）</small><b>${fmt(w)}</b></div><div><small>最高資産</small><b>${fmt(Math.max(S.best, assets()))}</b></div></div><div class="grw">${graphSVG(g, 300, 90)}</div><table><tr><th>日</th><th>ホール</th><th>バイト</th><th>資産</th></tr>${S.log.slice(0, 30).map(l => `<tr><td>${dateStr(l.day)}</td><td class="${l.play >= 0 ? 'plus' : 'minus'}">${sgn(l.play)}</td><td>${l.work ? '+' + fmt(l.work) : '-'}</td><td>${fmt(l.total)}</td></tr>`).join('') || '<tr><td colspan="4">まだ記録がありません</td></tr>'}</table>`, [['とじる', null]]); },
-  how() { this.modal('遊び方', `<h4>目的</h4><p>バイトで軍資金を稼いで、ホール「クロード」で良い台を見つけよう。終わりのないエンドレスモードです。</p><h4>1日の流れ</h4><ul class="how"><li>朝9時に起きて、10時に開店、22:45に閉店。現実の3秒で、ゲームの1分が進みます</li><li>開店前に店へ行くと<b>朝の抽選</b>。自分の番号の所に並んで、番号順に入ります。若い番号ほど好きな台を取れます</li><li>バイトは1回3時間で、体力を30使う。終わってから店に行ってもOK</li><li>寝ると次の日。台の設定が入れかわります。<b>体力は回復せず</b>、前の日のまま</li></ul><h4>体力</h4><p>時間がたつと少しずつ減り、歩くと少し早く減ります。店内の<b>自動販売機</b>で飲み物を買って回復しよう（寝ても回復しません）。ゲージは50より下で黄色、20以下で赤。<b>0になるとゲームオーバー</b>で、最初からやり直しです。</p><h4>店内の操作</h4><ul class="how"><li><b>スマホ</b>：左側をドラッグで歩く／右側をドラッグで見回す／台をタップでデータ</li><li><b>PC</b>：WASD・矢印で歩く／ドラッグで見回す／<b>右クリックを押している間はズーム</b>／Eで決定／Escでメニュー</li></ul><h4>台選びのコツ</h4><ul class="how"><li><b>ジャグラー</b>は設定1〜6。高い設定ほど、とくに<b>REGが軽い</b></li><li><b>龍哮</b>は台ごとに釘がちがう。1,000円で何回まわるかを見よう</li><li>データランプ・台データ端末・過去3日のグラフがヒント</li><li>ときどき<b>来店・取材</b>などの日がある。当日の店の看板と、朝の抽選で分かります</li><li>お知らせがなくても、<b>日付</b>によっては期待できるらしい…</li></ul><h4>レート</h4><table><tr><th></th><th>貸出</th><th>交換</th></tr><tr><td>スロット</td><td>1,000円 46枚</td><td>4.7枚=100円</td></tr><tr><td>4円パチンコ</td><td>500円 125玉</td><td>25.5玉=100円</td></tr><tr><td>1円パチンコ</td><td>200円 200玉</td><td>102玉=100円</td></tr></table><h4>換金</h4><p>店内の<b>景品カウンター</b>で特殊景品に換えて、店の外の<b>景品交換所</b>で現金に。</p><p class="sub">ゲーム内のお金はすべて架空のもので、本物のお金は一切かかりません。</p>`, [['とじる', null]]); },
+  how() { this.modal('遊び方', `<h4>目的</h4><p>バイトで軍資金を稼いで、ホール「クロード」で良い台を見つけよう。終わりのないエンドレスモードです。</p><h4>1日の流れ</h4><ul class="how"><li>朝9時に起きて、10時に開店、22:45に閉店。現実の3秒で、ゲームの1分が進みます</li><li>開店前に店へ行くと<b>朝の抽選</b>。自分の番号の所に並んで、番号順に入ります。若い番号ほど好きな台を取れます</li><li>バイトは1回3時間で、体力を30使う。終わってから店に行ってもOK</li><li>寝ると次の日。台の設定が入れかわります。<b>体力は回復せず</b>、前の日のまま</li></ul><h4>体力</h4><p>時間がたつと少しずつ減り、歩くと少し早く減ります。店内の<b>自動販売機</b>で飲み物を買って回復しよう（寝ても回復しません）。ゲージは50より下で黄色、20以下で赤。<b>0になるとゲームオーバー</b>で、最初からやり直しです。</p><h4>店内の操作</h4><ul class="how"><li><b>スマホ</b>：左側をドラッグで歩く／右側をドラッグで見回す／台をタップでデータ</li><li><b>PC</b>：WASD・矢印で歩く／ドラッグで見回す／<b>右クリックを押している間はズーム</b>／Eで決定／Escでメニュー</li></ul><h4>台選びのコツ</h4><ul class="how"><li><b>ジャグラー</b>は設定1〜6。高い設定ほど、とくに<b>RBが軽い</b></li><li><b>龍哮</b>は台ごとに釘がちがう。1,000円で何回まわるかを見よう</li><li>データランプ・台データ端末・過去3日のグラフがヒント</li><li>ときどき<b>来店・取材</b>などの日がある。当日の店の看板と、朝の抽選で分かります</li><li>お知らせがなくても、<b>日付</b>によっては期待できるらしい…</li></ul><h4>レート</h4><table><tr><th></th><th>貸出</th><th>交換</th></tr><tr><td>スロット</td><td>1,000円 46枚</td><td>4.7枚=100円</td></tr><tr><td>4円パチンコ</td><td>500円 125玉</td><td>25.5玉=100円</td></tr><tr><td>1円パチンコ</td><td>200円 200玉</td><td>102玉=100円</td></tr></table><h4>換金</h4><p>店内の<b>景品カウンター</b>で特殊景品に換えて、店の外の<b>景品交換所</b>で現金に。</p><p class="sub">ゲーム内のお金はすべて架空のもので、本物のお金は一切かかりません。</p>`, [['とじる', null]]); },
   /* ---- 設定：店・ジャグラー・龍哮をひとつにまとめた画面 ---- */
   /* only: 'vol' はジャグラーの音量だけ（台の♪ボタン） */
   settings(only) {
     const s = S.set, J = S.jug = Object.assign({}, JSET, S.jug), Y = S.ryu = Object.assign({}, RSET, S.ryu), kind = SEAT.br && !SEAT.away ? SEAT.br.kind : '';
     const rg = (o, k, t, a, b) => `<label class="row">${t}<input type="range" data-o="${o}" data-k="${k}" min="${a || 0}" max="${b || 100}" value="${Math.round({ s, j: J, y: Y }[o][k] * 100)}"></label>`, ck = (o, k, t, n) => `<label class="row"><span>${t}${n ? `<small>${n}</small>` : ''}</span><input type="checkbox" data-o="${o}" data-k="${k}" ${{ s, j: J, y: Y }[o][k] ? 'checked' : ''}></label>`;
     const vol = `${ck('j', 'bgmOn', 'BGM')}${rg('j', 'bgmVol', 'BGMの音量')}${ck('j', 'seOn', '効果音')}${rg('j', 'seVol', '効果音の音量')}`, sec = (t, h) => `<section><h4>${t}</h4>${h}</section>`, wide = only !== 'vol';
-    const P = [['gen', '一般', sec('音', rg('s', 'mus', 'BGM') + rg('s', 'bgm', '店内の音') + rg('s', 'se', '効果音') + ck('s', 'pa', '店内アナウンス', 'スマホやブラウザの読み上げ機能で話します')) + sec('視点', rg('s', 'sens', '見回す速さ', 40, 220) + ck('s', 'invert', '上下の視点を逆にする')) + sec('画面（店内・龍哮 共通）', `<div class="row">画質<span class="seg" id="sQ">${[['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '軽い']].map(q => `<button data-q="${q[0]}" class="${s.quality === q[0] ? 'on' : ''}">${q[1]}</button>`).join('')}</span></div>`)],
+    const P = [['gen', '一般', sec('音', rg('s', 'mus', 'BGM') + rg('s', 'bgm', '店内の音') + rg('s', 'se', '効果音')) + sec('店内アナウンス', ck('s', 'pa', 'アナウンスを流す', 'スマホやブラウザの読み上げ機能で話します') + rg('s', 'paVol', 'アナウンスの音量')) + sec('視点', rg('s', 'sens', '見回す速さ', 40, 220) + ck('s', 'invert', '上下の視点を逆にする')) + sec('画面（店内・龍哮 共通）', `<div class="row">画質<span class="seg" id="sQ">${[['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '軽い']].map(q => `<button data-q="${q[0]}" class="${s.quality === q[0] ? 'on' : ''}">${q[1]}</button>`).join('')}</span></div>`)],
       ['slot', 'ジャグラー', sec('音', vol) + sec('遊び方', ck('j', 'autoStopPeka', 'ペカったらオートを止める', 'オート中にGOGO!CHANCEが光ったら、自分で打てるようにオートを切ります') + ck('j', 'autoCredit', '貸出でクレジットに自動で入れる', 'オフの時は、投入口（PCはEnter）で入れます') + ck('j', 'gogo1Bet', 'GOGO!CHANCE中は1枚掛けにする', '光っている間は、MAX BETでも1枚だけ入ります') + ck('j', 'easyLever', '簡単レバーモード', 'メダルを掛ける前にレバーを引くと、MAX BETもまとめてやります') + ck('j', 'msgBarOn', 'メッセージの帯を出す'))],
       ['pachi', '龍哮', sec('音', rg('y', 'bgm', 'BGMの音量') + rg('y', 'se', '効果音の音量')) + sec('演出', ck('y', 'zoom', 'リーチ中に液晶を拡大', '熱い場面で液晶に近づきます') + ck('y', 'senbare', '先雷カスタム', '入賞した瞬間に光と音で知らせます') + ck('y', 'reba', '振動', '対応しているスマホだけ') + ck('y', 'flash', '強いフラッシュ', 'まぶしい時はオフにしてください'))]];
     const cur = P.some(p => p[0] === kind) ? kind : this.tabN || 'gen';
@@ -1961,13 +1972,13 @@ const UI = {
     if (wide) { const w = document.querySelector('.win'), t = document.createElement('div'); w.classList.add('set'); t.id = 'tabs'; t.innerHTML = P.map(p => `<button data-t="${p[0]}">${p[1]}</button>`).join(''); w.insertBefore(t, $('mB')); const show = (k) => { if (!kind) this.tabN = k; t.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === k)); $('mB').querySelectorAll('.pane').forEach(e => e.classList.toggle('on', e.dataset.p === k)); $('mB').scrollTop = 0; this.fade(); }; t.querySelectorAll('button').forEach(b => { b.onclick = () => { SND.beep('ui'); show(b.dataset.t); }; }); show(cur); }
     /* 座っている台には、その場で反映する */
     const send = (o, k, end) => { const b = SEAT.br; if (o === 's') SND.vol(); else if (b && b.apply && (o === 'j') === (b.kind === 'slot')) b.apply(o === 'j' ? J : Y, k, end); };
-    $('mB').querySelectorAll('input[data-k]').forEach(e => { const O = { s, j: J, y: Y }[e.dataset.o], k = e.dataset.k, rng = e.type === 'range', set = (end) => { O[k] = rng ? e.value / 100 : e.checked; send(e.dataset.o, k, end); }; e.oninput = () => set(false); e.onchange = () => { set(true); store(); if (e.dataset.o === 's' && k === 'se') SND.beep('ok'); if (k === 'pa' && !e.checked) PA.stop(); }; });
+    $('mB').querySelectorAll('input[data-k]').forEach(e => { const O = { s, j: J, y: Y }[e.dataset.o], k = e.dataset.k, rng = e.type === 'range', set = (end) => { O[k] = rng ? e.value / 100 : e.checked; send(e.dataset.o, k, end); }; e.oninput = () => set(false); e.onchange = () => { set(true); store(); if (e.dataset.o === 's' && k === 'se') SND.beep('ok'); if (k === 'pa' && !e.checked) PA.stop(); if (k === 'paVol') PA.chime(true); }; });
     if ($('sQ')) $('sQ').querySelectorAll('button').forEach(b => { b.onclick = () => { s.quality = b.dataset.q; WORLD.setQuality(); if (SEAT.br && SEAT.br.quality) SEAT.br.quality(s.quality); $('sQ').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); store(); }; });
   },
   /* 今日の店の中を、いまの時刻まで進めておく */
   fill() { if (S.rolled !== S.day) { const k = S.min; HALL.roll(S.day); S.rolled = S.day; for (let t = OPEN; t < k; t++) HALL.step(1, t, S.day, true); HALL.step(.5, Math.max(k, OPEN + 1), S.day); } WORLD.people.dirty = true; },
   restart() { S = Object.assign(freshSave(), { set: S.set, jug: S.jug, ryu: S.ryu }); HALL.wipe(); HALL.prehistory(); S.rolled = 0; WORLD.drawBoard(); this.fill(); },
-  news() { this.modal('更新履歴', '<h4>v1.12.0</h4><ul class="how"><li>朝の抽選のあと、自分も番号の所に並んで、列と一緒に入店するように</li><li>台の上のデータカウンターを見やすく。BIG・REG・合成確率・スタート・総回転と、折れ線グラフ・当たり履歴3回を交互に表示</li><li>PCのジャグラーは、左に大きな台、右に差枚のグラフと確率などのデータを表示</li><li>PCは、右クリックを押している間ズーム</li><li>ペカると、近くのお客さんの一部がそちらを見るように</li><li>お客さんは、ボーナス後100G以内で空いたジャグラーや、REGの多い台をねらって座るように</li><li>店内アナウンスを追加（設定でオフにできます）</li><li>外にいても店内の音がもれて聞こえ、ドアが開くと大きくなるように</li><li>バイトに「パーフェクト！」（1gもちがわないと+200円）を追加。「ぴったり」は「上出来」に。お客さんが待つのは12秒まで</li><li>寝ても体力は回復しないように。ゲージの色は50と20で変わります</li><li>大当り中の龍哮に近づくと、ちがう数字が表示されることがあるのを修正</li></ul><h4>v1.11.1</h4><ul class="how"><li>店内のざわめきを、前の音に戻しました</li></ul><h4>v1.11.0</h4><ul class="how"><li>タイトルを「つづきから」と「はじめから」に。設定の「最初からやり直す」はなくなりました</li><li>設定を一般・ジャグラー・龍哮のタブに分けて、横長の画面では横に広く</li><li>タイトル・ホーム・バイト中にBGMを追加</li><li>店内のざわめきを、玉の流れる音や話し声が聞こえる音に作り直し</li><li>お店の横の壁や屋根、となりの建物、通りの続きを追加</li></ul><h4>v1.10.0</h4><ul class="how"><li>時計・体力・お金・ボタンなどの表示を、全体に大きく見やすく</li><li>PCのホーム画面は、右にボタン、左から中央にお店が映るように</li><li>機種の日をやめて、演者の来店・雑誌の取材・実戦ライター・店長おすすめの日を追加</li><li>予定の表示はなくなり、当日の看板と朝の抽選で分かるように</li></ul><h4>v1.9.0</h4><ul class="how"><li>体力を追加。時間や移動、バイトで減り、0になるとゲームオーバー</li><li>自動販売機を作り直し。27本の見本の下のボタンで、飲み物を買えます（売り切れもあり）</li><li>開店前に行くと朝の抽選。10時に番号順で入店し、お客さんも列から入ってきます</li><li>ゲームの1分が現実の3秒に</li><li>お手洗いの間も、ほかの台の回転数・当たり・お客さんの入れかわりが進むように</li><li>バイトは1回3時間・時給1,100円。お客さんは1人15秒まで待ちます</li><li>台データ端末は、画面を直接タップで開くように</li></ul><h4>v1.8.0</h4><ul class="how"><li>歩いているお客さんが、選んだ台に座るように。ハマった人は席を立って、別の台を探したり帰ったりします</li><li>お客さんが店に出入りし、店の前の道も人が通るように</li><li>お客さんが集まってぐるぐる回り続けるのを修正</li><li>ジャグラーの音量をそろえて、店内で遠くからも聞こえるように</li><li>精肉店のバイトを1回1時間・時給1,200円・60秒に変更。ミスの差し引きも追加</li></ul><h4>v1.7.0</h4><ul class="how"><li>ジャグラーの設定に「ペカったらオートを止める」を追加</li><li>♪ボタンは、ジャグラーの音量だけを表示</li><li>ボーナス中に、投入口から1枚だけ入れてレバーが引けるのを修正</li><li>このゲームではジャグラーのミッションを廃止</li></ul><h4>v1.6.0</h4><ul class="how"><li>一時離席中の台は、データカウンターに「一時離席中」と表示</li><li>スマホで、メニューなどのボタンが反応しない時があるのを修正</li><li>ジャグラーを打っている時も、後ろのお客さんや台が動くように</li><li>横画面のジャグラーを中央に寄せて、カメラの穴と重ならないように</li><li>縦画面の上がぼやけるのを対策</li><li>メニューボタンをピンクに統一、まわりの音を少し小さく</li></ul><h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
+  news() { this.modal('更新履歴', '<h4>v1.13.0</h4><ul class="how"><li>ホーム画面のメニューに「タイトル画面へ」を追加</li><li>店内の「BIG・REG」の表示を「BB・RB」に変更</li><li>台の上のデータカウンターを見やすく変更。機種名は正式な名前、合成確率は小数第1位まで、差枚の折れ線は赤い線と1000枚ごとの目盛り（最大±5000枚）、当たり履歴はグラフの下に3回分</li><li>ジャグラーのボーナス中は、データカウンターの当たっている方の数字（BBかRB）が点滅</li><li>店内アナウンスの内容を入れ替え。声を大きくし、流れている間は店内の音を少し下げます。設定でアナウンスの音量を変えられます</li><li>打っている人、台を選んで歩く人、朝の列に並ぶ人を増やしました</li></ul><h4>v1.12.0</h4><ul class="how"><li>朝の抽選のあと、自分も番号の所に並んで、列と一緒に入店するように</li><li>台の上のデータカウンターを見やすく。BIG・REG・合成確率・スタート・総回転と、折れ線グラフ・当たり履歴3回を交互に表示</li><li>PCのジャグラーは、左に大きな台、右に差枚のグラフと確率などのデータを表示</li><li>PCは、右クリックを押している間ズーム</li><li>ペカると、近くのお客さんの一部がそちらを見るように</li><li>お客さんは、ボーナス後100G以内で空いたジャグラーや、REGの多い台をねらって座るように</li><li>店内アナウンスを追加（設定でオフにできます）</li><li>外にいても店内の音がもれて聞こえ、ドアが開くと大きくなるように</li><li>バイトに「パーフェクト！」（1gもちがわないと+200円）を追加。「ぴったり」は「上出来」に。お客さんが待つのは12秒まで</li><li>寝ても体力は回復しないように。ゲージの色は50と20で変わります</li><li>大当り中の龍哮に近づくと、ちがう数字が表示されることがあるのを修正</li></ul><h4>v1.11.1</h4><ul class="how"><li>店内のざわめきを、前の音に戻しました</li></ul><h4>v1.11.0</h4><ul class="how"><li>タイトルを「つづきから」と「はじめから」に。設定の「最初からやり直す」はなくなりました</li><li>設定を一般・ジャグラー・龍哮のタブに分けて、横長の画面では横に広く</li><li>タイトル・ホーム・バイト中にBGMを追加</li><li>店内のざわめきを、玉の流れる音や話し声が聞こえる音に作り直し</li><li>お店の横の壁や屋根、となりの建物、通りの続きを追加</li></ul><h4>v1.10.0</h4><ul class="how"><li>時計・体力・お金・ボタンなどの表示を、全体に大きく見やすく</li><li>PCのホーム画面は、右にボタン、左から中央にお店が映るように</li><li>機種の日をやめて、演者の来店・雑誌の取材・実戦ライター・店長おすすめの日を追加</li><li>予定の表示はなくなり、当日の看板と朝の抽選で分かるように</li></ul><h4>v1.9.0</h4><ul class="how"><li>体力を追加。時間や移動、バイトで減り、0になるとゲームオーバー</li><li>自動販売機を作り直し。27本の見本の下のボタンで、飲み物を買えます（売り切れもあり）</li><li>開店前に行くと朝の抽選。10時に番号順で入店し、お客さんも列から入ってきます</li><li>ゲームの1分が現実の3秒に</li><li>お手洗いの間も、ほかの台の回転数・当たり・お客さんの入れかわりが進むように</li><li>バイトは1回3時間・時給1,100円。お客さんは1人15秒まで待ちます</li><li>台データ端末は、画面を直接タップで開くように</li></ul><h4>v1.8.0</h4><ul class="how"><li>歩いているお客さんが、選んだ台に座るように。ハマった人は席を立って、別の台を探したり帰ったりします</li><li>お客さんが店に出入りし、店の前の道も人が通るように</li><li>お客さんが集まってぐるぐる回り続けるのを修正</li><li>ジャグラーの音量をそろえて、店内で遠くからも聞こえるように</li><li>精肉店のバイトを1回1時間・時給1,200円・60秒に変更。ミスの差し引きも追加</li></ul><h4>v1.7.0</h4><ul class="how"><li>ジャグラーの設定に「ペカったらオートを止める」を追加</li><li>♪ボタンは、ジャグラーの音量だけを表示</li><li>ボーナス中に、投入口から1枚だけ入れてレバーが引けるのを修正</li><li>このゲームではジャグラーのミッションを廃止</li></ul><h4>v1.6.0</h4><ul class="how"><li>一時離席中の台は、データカウンターに「一時離席中」と表示</li><li>スマホで、メニューなどのボタンが反応しない時があるのを修正</li><li>ジャグラーを打っている時も、後ろのお客さんや台が動くように</li><li>横画面のジャグラーを中央に寄せて、カメラの穴と重ならないように</li><li>縦画面の上がぼやけるのを対策</li><li>メニューボタンをピンクに統一、まわりの音を少し小さく</li></ul><h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
 };
 
 /* ============================================================
@@ -1998,7 +2009,10 @@ async function boot() {
     let q = .88; await WORLD.build((t) => { msg(t); bar(q += .025); }); bar(1);
   } catch (e) { console.error(e); msg('起動できませんでした：' + (e && e.message || e)); $('ldR').style.display = ''; return; }
   bindPlayer(); bindJob(); const clk = (i, f) => { $(i).addEventListener('click', () => { SND.unlock(); SND.beep('ui'); f(); }); };
-  const begin = () => { S.begun = 1; store(); $('title').classList.add('off'); UI.home(); }, has = had && !!(S.begun || S.day > 1 || S.min > MORNING || S.worktotal);
+  const begin = () => { S.begun = 1; store(); $('title').classList.add('off'); UI.home(); }; let has = had && !!(S.begun || S.day > 1 || S.min > MORNING || S.worktotal);
+  /* タイトル画面を出す（起動した時と、ホーム画面のメニューから戻る時） */
+  const showTitle = () => { $('btnCont').disabled = !has; $('title').classList.toggle('has', has); $('tSub').textContent = has ? `${S.day}日目 ／ 所持金 ${fmt(S.cash)}円` : ''; MODE = 'title'; document.body.dataset.mode = 'title'; WORLD.drawBoard(); UI.fill(); };
+  UI.toTitle = async () => { $('fade').classList.add('on'); await wait(320); has = true; store(); PLAYER.reset(); showTitle(); $('title').classList.remove('off'); $('fade').classList.remove('on'); };
   /* はじめから：データがある時は、確かめてから上書きする。音や操作の設定は残す */
   clk('btnCont', () => { if (has) begin(); }); clk('btnNew', () => { if (!has) { begin(); return; } UI.modal('はじめからやり直しますか？', `<p class="ctr warn">いまのデータは<b>上書きされて、元に戻せません</b></p><div class="big">${S.day}<small>日目</small>　${fmt(S.cash)}<small>円</small></div><p class="ctr sub">音量などの設定は、そのまま残ります</p>`, [['上書きしてはじめる', () => { UI.restart(); begin(); }, 'danger'], ['やめる', null, 'sec']]); }); clk('bHall', () => UI.enter());   /* 店内のタップで小窓が開いた直後、指を離した時のクリックが小窓の中身に当たらないようにする */
   $('modal').addEventListener('click', (e) => { if (performance.now() - (UI.tapT || -1e9) < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -2007,7 +2021,7 @@ async function boot() {
   tapFix(document, 'button, tr[data-id]');
   document.addEventListener('pointerdown', () => SND.unlock(), { passive: true }); document.addEventListener('touchend', () => SND.unlock(), { passive: true });
   const back = () => { if (document.hidden) { store(); if (SND.ctx) SND.ctx.suspend().catch(() => {}); } else { last = performance.now(); if (SND.ctx) SND.ctx.resume().catch(() => {}); if (SEAT.br && !SEAT.away) SEAT.br.resume(); refit(); UPDATE.check(); } }; document.addEventListener('visibilitychange', back); addEventListener('pagehide', store);
-  $('tVer').textContent = 'v' + APP_VERSION; $('btnCont').disabled = !has; $('title').classList.toggle('has', has); $('tSub').textContent = has ? `${S.day}日目 ／ 所持金 ${fmt(S.cash)}円` : ''; MODE = 'title'; document.body.dataset.mode = 'title'; WORLD.drawBoard(); UI.fill(); $('loading').classList.add('off'); setTimeout(() => $('loading').remove(), 800); UPDATE.check(); last = performance.now(); requestAnimationFrame(loop);
+  $('tVer').textContent = 'v' + APP_VERSION; showTitle(); $('loading').classList.add('off'); setTimeout(() => $('loading').remove(), 800); UPDATE.check(); last = performance.now(); requestAnimationFrame(loop);
 }
 function loop(t) {
   requestAnimationFrame(loop); let dt = (t - last) / 1000; last = t; if (!(dt > 0)) return; const rt = Math.min(dt, 1); dt = Math.min(dt, .1); UI.tick(dt); uni.time.value += dt; uni.day.value = MODE === 'title' ? 0 : WORLD.dayLight(); SND.update(dt); PA.update(dt); if (MODE === 'job') { JOB.update(dt); return; }

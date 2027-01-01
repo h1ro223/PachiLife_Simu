@@ -44,7 +44,7 @@
     return _lever.apply(this, a);
   };
   /* 店の「大当り中」は、7が揃ってボーナスが始まってから（ペカっただけでは出さない） */
-  const _sb = startBonus; startBonus = function (...a) { const r = _sb.apply(this, a); H.lamp(true); return r; };
+  const _sb = startBonus; startBonus = function (...a) { const r = _sb.apply(this, a); H.lamp(true, a[0]); return r; };
   /* スタートが0に戻るのは、COUNTが「---」に変わった時。店の「大当り中」もそこで終わる */
   let keep = null; const zero = () => { if (keep === null || state.bonusCountHold) return; keep = null; state.counts.start = 0; H.lamp(false); };
   const _eb = endBonus; endBonus = function (...a) { const g = state.counts.start, r = _eb.apply(this, a); if (state.bonusCountHold) { keep = g; state.counts.start = g; el.dpStart.textContent = String(g); } else H.lamp(false); return r; };
