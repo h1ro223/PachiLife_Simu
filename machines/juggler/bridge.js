@@ -14,12 +14,14 @@
   /* ---- 音：よく使う音だけ先に準備し、特別な曲はボーナスが決まってから準備する（メモリ節約） ---- */
   const CORE = new Set(['BB', 'BB_A', 'BB_B', 'RB', 'BBFINISH', 'BBHIT1', 'BBHIT2']);
   const lateLoad = [];
+  /* 曲ごとの音量は、店の補正表（JGAIN）でそろえる */
+  for (const k in BGM_VOL_MULT) BGM_VOL_MULT[k] = 1;
   audio.init = function () {
     delete SE_FILES.GRAPE14X;                                 // 廃止された音（ファイルが無いので読みに行かない）
     try { for (const k in SE_FILES) this.se[k] = new Audio(SE_FILES[k]); for (const k in BGM_FILES) this.bgm[k] = new Audio(BGM_FILES[k]); } catch (e) { /* 音なしで続行 */ }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     /* 大きめの音量で重なっても割れないように、最後に軽くおさえる */ const lm = this.ctx.createDynamicsCompressor(); lm.threshold.value = -6; lm.knee.value = 6; lm.ratio.value = 8; lm.attack.value = .003; lm.release.value = .16; lm.connect(this.ctx.destination); this.seGain = this.ctx.createGain(); this.seGain.connect(lm); this.bgmGain = this.ctx.createGain(); this.bgmGain.connect(lm); this.applyVolumes();
-    const load = (k, u) => fetch(u).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, ng) => { const p = this.ctx.decodeAudioData(b, ok, ng); if (p && p.then) p.then(ok, ng); })).then(b => { this.buffers[k] = b; }).catch(() => {});
+    const load = (k, u) => fetch(u).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, ng) => { const p = this.ctx.decodeAudioData(b, ok, ng); if (p && p.then) p.then(ok, ng); })).then(b => { this.buffers[k] = H.level(b, u); }).catch(() => {});
     for (const k in SE_FILES) if (assetUsable(k)) load(k, SE_FILES[k]);
     for (const k in BGM_FILES) if (assetUsable(k)) { if (CORE.has(k)) load(k, BGM_FILES[k]); else lateLoad.push(() => load(k, BGM_FILES[k])); }
   };
