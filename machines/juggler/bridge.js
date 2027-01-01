@@ -17,6 +17,7 @@
   /* 曲ごとの音量は、店の補正表（JGAIN）でそろえる */
   for (const k in BGM_VOL_MULT) BGM_VOL_MULT[k] = 1;
   audio.init = function () {
+    if (MACHINE_ID === 'gogo') SE_FILES.CREDIT = SE_FILES.CREDIT.replace('/SE/Credit', '/Credit');   // ゴーゴー3だけ、音のファイルが1つ上のフォルダにある
     delete SE_FILES.GRAPE14X;                                 // 廃止された音（ファイルが無いので読みに行かない）
     try { for (const k in SE_FILES) this.se[k] = new Audio(SE_FILES[k]); for (const k in BGM_FILES) this.bgm[k] = new Audio(BGM_FILES[k]); } catch (e) { /* 音なしで続行 */ }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -43,6 +44,8 @@
     }
     return _lever.apply(this, a);
   };
+  /* 回転数は、掛けた枚数3枚で1回転。足りない時は、元の「1ゲーム=+1」を先に打ち消しておく */
+  const _sg = startGame; startGame = function (...a) { if (!state.inBonus && !H.coin(state.bet || 3)) { state.counts.start--; state.counts.total--; } return _sg.apply(this, a); };
   /* 店の「大当り中」は、7が揃ってボーナスが始まってから（ペカっただけでは出さない） */
   const _sb = startBonus; startBonus = function (...a) { const r = _sb.apply(this, a); H.lamp(true, a[0]); return r; };
   /* スタートが0に戻るのは、COUNTが「---」に変わった時。店の「大当り中」もそこで終わる */
@@ -128,6 +131,7 @@
     /* 元の画面更新が同じ欄に「回収 0」を書いて点滅していたので、書き先を分ける */
     const e = document.getElementById('wKaishu'); el.wKaishu = document.createElement('span');
     const show = () => { if (e) { const t = H.cash().toLocaleString(); if (e.textContent !== t) e.textContent = t; } }; show(); setInterval(show, 200);
+    /* 台に残っていたBET（CREDITとリプレイは、台のセーブで受け取り済み） */ const rem = H.rem(); if (rem && !rem.rep) state.bet = rem.bet; syncMedalDisplay(); updateUI();
     if (state.lampLit) flushLate(); loadLog();
     addEventListener('resize', refit); addEventListener('orientationchange', refit); if (window.visualViewport) visualViewport.addEventListener('resize', refit); refit();
     /* 長押し・ダブルタップで拡大やコピーが出ないように */
@@ -149,8 +153,8 @@
     /* 一時離席：この台はこのまま止めておく。持ちメダルだけ持って歩き、BETとCREDITは台に残す */
     away() { setAutoMode(false); saveGame(); off = true; try { audio.stopSELoop(); audio.ctx && audio.ctx.suspend(); } catch (e) { /* 無視 */ } return { mochi: state.mochi, rest: state.credit + (state.replayPending ? 0 : state.bet) }; },
     back(n, end) { /* end: 席に戻らずに台を手放す時（音は鳴らさない） */ off = false; state.mochi = n; if (end) return; this.pause(false); this.resume(); saveGame(); updateUI(); refit(); setTimeout(refit, 60); },
-    /* 席を立つ：BETとCREDITも全部、持ちメダルへ戻す */
-    leave() { if (keep !== null) { state.bonusCountHold = false; zero(); } setAutoMode(false); if (!state.replayPending && state.bet > 0) { state.mochi += state.bet; state.totalIn -= state.bet; state.bet = 0; } state.mochi += state.credit; state.credit = 0; saveGame(); const m = state.mochi; try { audio.stopBGM(); audio.stopSELoop(); audio.ctx && audio.ctx.close(); } catch (e) { /* 無視 */ } return { stock: m }; },
+    /* 席を立つ：BETとCREDITは台に残す（rem）。閉店などで店が終わらせる時（all）は、全部持ちメダルへ戻す */
+    leave(all) { if (keep !== null) { state.bonusCountHold = false; zero(); } setAutoMode(false); const rem = !all && (state.credit || state.bet || state.replayPending) ? { cr: state.credit, bet: state.replayPending ? 0 : state.bet, rep: state.replayPending || 0 } : null; if (!rem) { if (!state.replayPending && state.bet > 0) { state.mochi += state.bet; state.totalIn -= state.bet; state.bet = 0; } state.mochi += state.credit; state.credit = 0; } saveGame(); const m = state.mochi; try { audio.stopBGM(); audio.stopSELoop(); audio.ctx && audio.ctx.close(); } catch (e) { /* 無視 */ } return { stock: m, rem }; },
     auto(n) { if (n) { state.autoTurbo = n > 1; state.autoSpeed = n; if (!state.autoMode) setAutoMode(true); } else setAutoMode(false); syncAutoBtn(); },
     get autoOn() { return state.autoMode ? state.autoSpeed : 0; },
     /* 店の小窓を開いている間は、オートとキー操作を止める（元のメニューと同じ） */
