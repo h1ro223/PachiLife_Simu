@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const APP_VERSION = '1.19.0';
+const APP_VERSION = '1.20.0';
 const SAVE_KEY = 'pachilife_save_v1';
 
 /* ============================================================
@@ -118,7 +118,7 @@ const HALL = {
   dump() { return this.ms.map(m => { const r = this.rest(m); return { id: m.id, setting: m.setting, nail: m.nail, bb: m.bb + (r.bb || 0), rb: m.rb, g: m.g, since: r.end ? 0 : m.since, diff: Math.round(m.diff + (r.diff || 0)), hist: m.hist.slice(-60), graph: m.graph, sz: m.sz, chain: m.chain, log: m.log, save: r.save || m.save, occ: m.occ, fc: r.end ? 0 : m.fc, rem: m.rem }; }); },
   /* 台の中でまだ終わっていない分（残りの出玉、続きの当たり） */
   rest(m) { const h = m === SEAT.m ? null : m.jg || m.pc; if (h) { const r = h.rest(); if (r) return r; } return m.bonus ? { end: true } : {}; },
-  restore(a) { if (!a) return false; let n = 0; for (const d of a) { const m = d && this.by.get(d.id); if (!m) continue; n++; for (const k of ['setting', 'nail', 'bb', 'rb', 'g', 'since', 'diff', 'hist', 'graph', 'sz', 'chain', 'log', 'save', 'occ', 'fc', 'rem']) if (d[k] !== undefined) m[k] = d[k]; if (!(m.fc >= 0 && m.fc < 3)) m.fc = 0; if (m.rem && !['cr', 'bet', 'rep'].every(k => m.rem[k] >= 0)) m.rem = null; if (!(m.setting >= 1 && m.setting <= 6)) m.setting = 1; if (!NAILS[m.nail]) m.nail = 'normal'; if (!Array.isArray(m.graph)) m.graph = [0]; if (!Array.isArray(m.hist)) m.hist = []; if (!Array.isArray(m.log)) m.log = []; } return n === this.ms.length; },
+  restore(a) { if (!a) return false; let n = 0; for (const d of a) { const m = d && this.by.get(d.id); if (!m) continue; n++; for (const k of ['setting', 'nail', 'bb', 'rb', 'g', 'since', 'diff', 'hist', 'graph', 'sz', 'chain', 'log', 'save', 'occ', 'fc', 'rem']) if (d[k] !== undefined) m[k] = d[k]; if (!(m.fc >= 0 && m.fc < 3)) m.fc = 0; if (m.rem && !['cr', 'bet', 'rep'].every(k => m.rem[k] >= 0)) m.rem = null; if (!(m.setting >= 1 && m.setting <= 6)) m.setting = 1; if (!NAILS[m.nail]) m.nail = 'normal'; if (!Array.isArray(m.graph)) m.graph = [0]; if (!Number.isFinite(m.diff)) m.diff = 0; m.graph = m.graph.map(v => Number.isFinite(v) ? v : 0); /* 前の版の不具合で壊れた差枚は 0 にする */ if (!Array.isArray(m.hist)) m.hist = []; if (!Array.isArray(m.log)) m.log = []; } return n === this.ms.length; },
 
   /* ---- 朝：設定と釘を決める ---- */
   roll(day) {
@@ -148,11 +148,11 @@ const HALL = {
     this.add(m, d); if (bb || rb) this.pay(m, bb ? 'BB' : 'RB');
   },
   /* ゴッドの S-ZONE：m.sz は「次のBBが何回目か」。今回の段階を返す */
-  zone(m, t) { if (t !== 'BB') { m.sz = 0; return 0; } const z = m.sz || (rnd() < .2 ? 1 : 0); m.sz = z ? Math.min(4, z + 1) : 0; return z; },
+  szone(m, t) { if (t !== 'BB') { m.sz = 0; return 0; } const z = m.sz || (rnd() < .2 ? 1 : 0); m.sz = z ? Math.min(4, z + 1) : 0; return z; },
   /* ボーナス1回ぶんをまとめて台データに入れる */
   pay(m, t) {
     const T = TYPES[m.type], bb = t === 'BB'; let pay = bb ? T.bbPay : T.rbPay, len = bb ? 2.3 : 1.1, z = 0;
-    if (T.sz) { z = this.zone(m, t); if (z) { const g = [0, 33, 55, 77, 99][z]; pay = g * 12; len = g * .11; } else if (bb) { /* 追加ゲーム：当たると、次のLAST 2Gでまた抽選（台の動きと同じ） */ for (let a = rnd(); a >= .5; a = rnd()) pay += a < .95 ? 60 : 660; len = pay / 12 * .11; } }
+    if (T.sz) { z = this.szone(m, t); if (z) { const g = [0, 33, 55, 77, 99][z]; pay = g * 12; len = g * .11; } else if (bb) { /* 追加ゲーム：当たると、次のLAST 2Gでまた抽選（台の動きと同じ） */ for (let a = rnd(); a >= .5; a = rnd()) pay += a < .95 ? 60 : 660; len = pay / 12 * .11; } }
     m.diff += pay; this.hit(m, t, len); m.bonus.z = z;
   },
   pachiSpin(m) {
@@ -422,7 +422,7 @@ class Jug {
   song() { const v = JVER[this.ver]; if (this.ver === 'X') return this.x2 ? 'BBX_2nd' : this.paid >= 210 ? 'BBX2' : 'BBX1'; if (v) return v[1]; if (this.k === 'gogo') return [56, 112, 154, 196, 238].filter(t => this.paid >= t).length % 2 ? 'BB_B' : 'BB_A'; if (this.k === 'funky2') return this.paid >= 210 ? 'BB_B' : 'BB_A'; return 'BB'; }
   /* 図柄がそろった */
   *bonus(t, w) {
-    const m = this.m, D = this.D; if (!this.live && !this.counted) { HALL.pay(m, t); this.counted = true; } this.lamp = 0; this.pend = false; this.flag = null; this.sm = null; this.inB = t; this.paid = 0; this.cnt = 0; this.cntS = 0; this.bet = this.betL = 0; this.x2 = false; this.god = null; let z = 0; if (this.counted) z = m.bonus && m.bonus.z || 0; else if (this.T.sz) z = HALL.zone(m, t);
+    const m = this.m, D = this.D; if (!this.live && !this.counted) { HALL.pay(m, t); this.counted = true; } this.lamp = 0; this.pend = false; this.flag = null; this.sm = null; this.inB = t; this.paid = 0; this.cnt = 0; this.cntS = 0; this.bet = this.betL = 0; this.x2 = false; this.god = null; let z = 0; if (this.counted) z = m.bonus && m.bonus.z || 0; else if (this.T.sz) z = HALL.szone(m, t);
     if (this.live && !this.counted) { m.hist.push({ t, g: m.since }); if (m.hist.length > 90) m.hist.shift(); if (t === 'BB') m.bb++; else m.rb++; m.bonus = { t, left: t === 'BB' ? 2.3 : 1.1, z }; } this.free = this.counted;
     this.bl = this.blink(w, [t]); this.blT = 0; this.blF = t === 'BB' && this.k === 'funky2'; if (this.T.sz && t === 'BB') { this.god = { n: 21, z, s: false, first: true, no: true, hold: 0, drum: 0, view: '' }; }
     if (t === 'BB') { const v = JVER[this.ver], h = v ? v[0] : rnd() < .5 ? 'BBhit1' : 'BBhit2', q = [[h, D[h]]]; if (this.k === 'gogo') q.push([null, .5]); if (v && v[4]) q.push([v[4], D[v[4]]]); q.push([this.song(), 0]); this.music(q, true); this.hitE = this.mk + D[h]; } else this.music([['RB', 0]], true);
@@ -494,9 +494,10 @@ const RYU = {
   async warm() {
     if (this.warmed) return; if (!this.st) this.load(); for (let i = 0; i < 120 && this.st === 1; i++) await wait(50); if (this.st !== 2) return; this.warmed = true;
     try {
-      const R = WORLD.R, W = this.cap()[2]; if (!this.cab) this.mkCab(); if (!this.rigs.length) this.rigs.push(new Rig(W));
+      const R = WORLD.R, W = this.cap()[2]; if (!this.cab) this.mkCab(); /* 近づいた時に1台ずつ作ると、そのたびに一瞬止まるので、動かす台数ぶん先に作る */ while (this.rigs.length < this.cap()[0]) { this.rigs.push(new Rig(W)); await wait(0); }
       const g = this.rigs[0], c = this.cab, k = new THREE.PerspectiveCamera(40, 1, 10, 5000); k.position.set(0, 0, 1400); g.lcd.update(.02); g.lcd.render(.016); g.scr.material.uniforms.t.value = g.lcd.out.texture;
       const old = []; c.scene.traverse(o => { old.push([o, o.frustumCulled]); o.frustumCulled = false; }); R.setRenderTarget(WORLD.rt); R.render(c.scene, k); R.compile(WORLD.scene, WORLD.cam); R.setRenderTarget(null); for (const [o, f] of old) o.frustumCulled = f;
+      /* 龍哮の効果音も、ここで作っておく（長くても2.5秒まで待つ） */ const e = SND.synth(); for (let i = 0; i < 50 && e && !e.ready; i++) await wait(50);
     } catch (e) { console.warn(e); }
   },
   near2(m) { let n = 0; for (const r of this.rigs) if (r.m && r.m !== m && r.m.ds < m.ds) n++; return n < 2; },
@@ -508,6 +509,10 @@ const RYU = {
       for (const m of css.matchAll(/@font-face\s*\{\s*font-family:\s*"(\w+)";\s*src:\s*(url\([^)]+\))/g)) { const f = new FontFace(m[1], m[2]); document.fonts.add(await f.load()); }
       const cut = (a, b) => { if (!s.includes(a)) throw new Error('ryukou: ' + a); s = s.replace(a, b); }; let s = src;
       cut('window.RY = { App, Save, SPECS, NAIL_SETS };', 'window.RY = { SPECS, BallWorld, Machine, Lcd, Cabinet, Director, AudioEngine, Led, LCD_ASPECT, LCD_RECT, LCD_HOLE, PL: POWER_LEFT, PR: POWER_RIGHT };'); cut('TextCache.size > 70', 'TextCache.size > 420'); cut("['moon', 'reach', 'dawn', 'sp1', 'zone', 'bonus', 'sp2', 'sp3', 'rush', 'lt']", '[]');
+      /* 曲づくりで描画が止まらないように：響きの素は1回だけ作って使い回し、1小節ずつ書き出し、最後の音量調整は細かく分けて間をあける */
+      cut('ir = c.createBuffer(2, n, sr); for (let k = 0; k < 2; k++) {', 'IR = AudioEngine.irs || (AudioEngine.irs = {}), ir = IR[sr] || c.createBuffer(2, n, sr); if (!IR[sr]) for (let k = 0; k < 2; k++) {'); cut('cv.buffer = ir;', 'cv.buffer = IR[sr] = ir;');
+      cut('c < s.bars; c += 2', 'c < s.bars; c++'); cut('t1 = Math.min(len, t0 + bar * 2)', 't1 = Math.min(len, t0 + bar)');
+      cut('for (const d of D) for (let i = 0; i < N; i++) d[i] = Math.tanh(d[i] * g * 1.2) * 0.82; return o;', 'for (const d of D) for (let a = 0; a < N; a += 50000) { for (let i = a, e = Math.min(N, a + 50000); i < e; i++) d[i] = Math.tanh(d[i] * g * 1.2) * 0.82; await new Promise(r => setTimeout(r, 0)); } return o;');
       const w = { OfflineAudioContext: window.OfflineAudioContext || window.webkitOfflineAudioContext }; new Function('window', 'THREE', s)(w, THREE); this.X = w.RY; this.st = 2;
     } catch (e) { console.warn('龍哮の台はかんたん表示にします', e); this.st = -1; }
   },
@@ -1215,7 +1220,14 @@ const WORLD = {
     }
     if (rest > .97) { w.ph = (w.ph % 1 < .5 ? 1 : 9) / F.n; P.set(F.sp); N.set(F.sn); } else {
       const f = (w.ph % 1) * F.n, a = Math.floor(f) % F.n, b = (a + 1) % F.n, t = f - Math.floor(f), A = a * n * 4, B = b * n * 4, u = (1 - rest) * (1 - t) * K, v = (1 - rest) * t * K, u2 = (1 - rest) * (1 - t) / 127, v2 = (1 - rest) * t / 127, S = F.sp, Q = F.sn;
-      for (let i = 0; i < n; i++) { const i3 = i * 3, i4 = i * 4; for (let j = 0; j < 3; j++) { P[i3 + j] = F.p[A + i4 + j] * u + F.p[B + i4 + j] * v + S[i3 + j] * rest; N[i3 + j] = F.q[A + i4 + j] * u2 + F.q[B + i4 + j] * v2 + Q[i3 + j] * rest; } }
+      /* 毎コマ通るので、配列を手元に置いて、くり返しを1重にしてある。普通に歩いている時（rest=0）は立ち姿を混ぜない */
+      const fp = F.p, fq = F.q; if (rest > 0) for (let i = 0, k = 0, x = A, y = B; i < n; i++, k += 3, x += 4, y += 4) {
+        P[k] = fp[x] * u + fp[y] * v + S[k] * rest; P[k + 1] = fp[x + 1] * u + fp[y + 1] * v + S[k + 1] * rest; P[k + 2] = fp[x + 2] * u + fp[y + 2] * v + S[k + 2] * rest;
+        N[k] = fq[x] * u2 + fq[y] * v2 + Q[k] * rest; N[k + 1] = fq[x + 1] * u2 + fq[y + 1] * v2 + Q[k + 1] * rest; N[k + 2] = fq[x + 2] * u2 + fq[y + 2] * v2 + Q[k + 2] * rest;
+      } else for (let i = 0, k = 0, x = A, y = B; i < n; i++, k += 3, x += 4, y += 4) {
+        P[k] = fp[x] * u + fp[y] * v; P[k + 1] = fp[x + 1] * u + fp[y + 1] * v; P[k + 2] = fp[x + 2] * u + fp[y + 2] * v;
+        N[k] = fq[x] * u2 + fq[y] * v2; N[k + 1] = fq[x + 1] * u2 + fq[y + 1] * v2; N[k + 2] = fq[x + 2] * u2 + fq[y + 2] * v2;
+      }
     }
     g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
   },
@@ -1271,7 +1283,7 @@ const WORLD = {
     this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); this.pOut.uniforms.px.value.set(1 / w, 1 / h);
   },
   /* 店内の画像（テクスチャ）と描画用の下書きを、端末の描画メモリから降ろす。次に店内を描く時に、自動で作り直される */
-  free() {
+  dropGpu() {
     const T = new Set(), D = (r) => r && r.dispose && r.dispose(), add = (v) => { if (Array.isArray(v)) v.forEach(add); else if (v && v.isTexture && !v.isRenderTargetTexture) T.add(v); };
     for (const s of [this.scene, RYU.cab && RYU.cab.scene]) if (s) s.traverse(o => { for (const m of [].concat(o.material || [])) { for (const k in m) add(m[k]); for (const k in m.uniforms || {}) add(m.uniforms[k].value); } });
     for (const k in uni) add(uni[k].value);
@@ -1446,7 +1458,7 @@ const LIFE = {
   /* 表示：残りで色が変わる */
   show() { const p = Math.ceil(S.hp), c = p <= 20 ? 'l2' : p < 50 ? 'l1' : ''; document.querySelectorAll('.hp').forEach(e => { const k = p + c; if (e.dataset.k === k) return; e.dataset.k = k; e.className = 'hp ' + c; e.querySelector('i').style.width = p + '%'; e.querySelector('b').textContent = p; }); },
   check() {
-    if (this.dead || S.hp > 0 || UI.open || SEAT.busy || JOB.on || !['hall', 'seat', 'home'].includes(MODE)) return; this.dead = true; VEND.close(); if (SEAT.m) SEAT.leave(true); const a = assets(), hall = a - S.dayStart - S.worked + S.log.reduce((q, l) => q + l.play, 0), best = Math.max(S.best, a), rows = [['生き残った日数', `${S.day}日`], ['最後の資産（貯玉こみ）', fmt(a) + '円'], ['最高資産', fmt(best) + '円'], ['ホールの収支（通算）', sgn(hall) + '円'], ['バイト代（通算）', fmt(S.worktotal) + '円'], ['まわした回数', fmt(S.playtotal) + '回転']];
+    if (this.dead || S.hp > 0 || UI.open || UI.out || SEAT.busy || JOB.on || !['hall', 'seat', 'home'].includes(MODE)) return; this.dead = true; VEND.close(); if (SEAT.m) SEAT.leave(true); const a = assets(), hall = a - S.dayStart - S.worked + S.log.reduce((q, l) => q + l.play, 0), best = Math.max(S.best, a), rows = [['生き残った日数', `${S.day}日`], ['最後の資産（貯玉こみ）', fmt(a) + '円'], ['最高資産', fmt(best) + '円'], ['ホールの収支（通算）', sgn(hall) + '円'], ['バイト代（通算）', fmt(S.worktotal) + '円'], ['まわした回数', fmt(S.playtotal) + '回転']];
     /* 結果を見ている間に閉じても、次は最初から。設定だけ引きつぐ */
     const f = Object.assign(freshSave(), { set: S.set, jug: S.jug, ryu: S.ryu, seen: S.seen, guide: S.guide }); saveLock = true; try { localStorage.setItem(SAVE_KEY, JSON.stringify(f)); } catch (e) { /* 無視 */ } SND.beep('over'); const again = () => location.reload(); setTimeout(() => UI.modal('ゲームオーバー', `<p class="ctr">体力が尽きて、倒れてしまった…</p><div class="big over">${S.day}<small>日目で力尽きた</small></div><dl class="kv">${rows.map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl><p class="sub ctr">飲み物は、店内の自動販売機で買えます。</p>`, [['最初からやり直す', () => { again(); return false; }]], again), 60);
   }
@@ -1603,9 +1615,14 @@ const SND = {
       }
     }
   },
+  /* 龍哮の音を作る係（全部の台で1つ）。音を出せない間は null */
+  synth() {
+    const c = this.ctx, X = RYU.X; if (!c || !X || c.state !== 'running') return null;
+    if (!this.re) { const q = this.re = new X.AudioEngine({ data: { set: { bgm: 1, se: 1 } } }); q.ctx = c; q.idleGap = 30; q.build().catch(() => { /* 音なしで続ける */ }); } return this.re;
+  },
   /* 龍哮の音（合成）。1台ごとに、距離と向きをつけて鳴らす */
   rig(r) {
-    const A = this, o = { e: null, want: null, get() { const c = A.ctx, X = RYU.X; if (!c || !X || c.state !== 'running') return null; if (!A.re) { const q = A.re = new X.AudioEngine({ data: { set: { bgm: 1, se: 1 } } }); q.ctx = c; q.idleGap = 30; q.build().catch(() => { /* 音なしで続ける */ }); } if (!this.e) { const e = this.e = Object.create(A.re); e.last = {}; e.cur = null; e.want = null; e.pq = []; e.spinS = null; this.p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); this.p.connect(A.nb); e.bg = c.createGain(); e.sg = c.createGain(); e.bg.gain.value = e.sg.gain.value = 0; e.bg.connect(this.p); e.sg.connect(this.p); } return this.e; },
+    const A = this, o = { e: null, want: null, get() { const c = A.ctx; if (!A.synth()) return null; if (!this.e) { const e = this.e = Object.create(A.re); e.last = {}; e.cur = null; e.want = null; e.pq = []; e.spinS = null; this.p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); this.p.connect(A.nb); e.bg = c.createGain(); e.sg = c.createGain(); e.bg.gain.value = e.sg.gain.value = 0; e.bg.connect(this.p); e.sg.connect(this.p); } return this.e; },
       se(n, q) { if (this.sv > .015) { const e = this.get(); if (e && e.ready) e.se(n, q); } }, stopSpin() { if (this.e) this.e.stopSpin(); }, physics(e) { if (this.sv > .05 && this.e) this.e.physics(e); }, bgm(n) { this.want = n; }, sv: 0,
       at(m) { const c = A.ctx; if (!c) return; const d = A.dist(m), now = c.currentTime; this.sv = MODE === 'hall' ? A.seV(d) : 0; const bv = MODE === 'hall' && RYU.near2(m) ? A.bgV(d) : 0; if (!this.sv && !this.e) return; const e = this.get(); if (!e) return; e.sg.gain.setTargetAtTime(this.sv * .55, now, .08); e.bg.gain.setTargetAtTime(bv * .42, now, .15); if (this.p.pan) this.p.pan.setTargetAtTime(A.pan(m.x, m.z), now, .06); const w = bv > .02 ? this.want : null; if (e.want !== w && e.ready) { e.bgm(w, .4); if (w) A.songs(w); } },
       off() { if (this.e) { this.e.bgm(null, .3); this.e.stopSpin(); this.e.sg.gain.setTargetAtTime(0, A.ctx.currentTime, .05); } this.want = null; this.sv = 0; } }; return o;
@@ -1675,7 +1692,7 @@ let last = 0, frozen = 0;
 let MODE = 'boot';           // boot / title / home / hall / seat / job
 const PLAYER = {
   x: 2.2, z: 9.6, yaw: 0, pitch: 0, vx: 0, vz: 0, bob: 0, eye: 1.58, keys: {}, joy: null, look: null, jx: 0, jy: 0, tw: null, step: 0, zoom: false,
-  reset() { this.x = 2.2; this.z = 9.9; this.yaw = 0; this.pitch = .03; this.vx = this.vz = 0; this.joy = this.look = null; this.keys = {}; stick(null); },
+  reset() { this.x = 2.2; this.z = 9.9; this.yaw = 0; this.pitch = .03; this.vx = this.vz = this.jx = this.jy = 0; this.joy = this.look = null; this.keys = {}; stick(null); },
   boxes() { if (this.bx) return this.bx; const b = WORLD.L.colliders.slice(); const R = [[-6.9, -6.05, 3.96, -3.96], [-5.15, -4.3, 3.96, 3.96 - .66 * 9], [-3.2, -2.35, 3.96, 3.96 - .66 * 9], [-1.45, -.6, 3.96, -3.96], [.5, 1.35, 3.96, -3.96]]; for (const [x0, x1, z1, z0] of R) b.push([x0, z0, x1, z1]); return this.bx = b; },
   block(x, z) { const r = .24; for (const b of this.boxes()) if (x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r) return true; const D = WORLD.L.door; if (MORN.lock() && z > 7.2 && z < 8.15 && x > D.x0 - .4 && x < D.x1 + .4) return true; if (Math.abs(z - D.z) < .3 && WORLD.doorK < .55 && x > D.x0 - .3 && x < D.x1 + .3) return true; return z > 11.3 || x < -7.8 || x > 9.4; },
   update(dt) {
@@ -1979,14 +1996,14 @@ const UI = {
     const early = S.min <= OPEN; if (early && !await this.lottery()) return; this.close(true); if (early || !S.halls || S.rolled !== S.day) { HALL.roll(S.day); S.rolled = S.day; for (let t = OPEN; t < S.min; t += 1) HALL.step(1, t, S.day, true); } if (!early) HALL.fill(); WORLD.people.dirty = true; $('fade').classList.add('on'); await wait(320); await RYU.warm(); PLAYER.reset(); if (early) MORN.begin(); MODE = 'hall'; document.body.dataset.mode = 'hall'; this.hud(); $('fade').classList.remove('on'); if (!early) SND.beep('door'); else this.toast(MORN.k > 1 ? `${MORN.k}番目に並んだ。10:00 に開店！` : '先頭に並んだ！ 10:00 に開店！'); if (!S.seen.hall) { S.seen.hall = 1; setTimeout(() => this.tip(matchMedia('(pointer:coarse)').matches ? '左側をドラッグで歩く・右側をドラッグで見回す。台に近づくと「座る」が出るよ' : 'WASDで歩く・ドラッグで見回す・Eで決定。台に近づくと「座る」が出るよ'), 700); } },
   async goHome() {
     if (SEAT.away) { const m = SEAT.m; this.confirm('台を離席中です', `外へ出ると、${m.id}番台は手放すことになります。<br>メダルは手元に残ります。`, () => { SEAT.leave(true); setTimeout(() => this.goHome(), 0); }); return; }
-    store(); $('fade').classList.add('on'); await wait(320); PLAYER.reset(); this.home(); $('fade').classList.remove('on'); },
+    if (this.out) return; this.out = true; /* 帰る途中に、閉店の小窓などがもう一度出ないように */ store(); $('fade').classList.add('on'); await wait(320); PLAYER.reset(); this.home(); this.cl = this.out = false; $('fade').classList.remove('on'); },
   sleep() {
     const go = async () => { $('fade').classList.add('on'); await wait(400); if (S.rolled === S.day) { for (let t = S.min; t < CLOSE; t += 1) HALL.step(1, t, S.day, true); } else { HALL.roll(S.day); for (let t = OPEN; t < CLOSE; t += 2) HALL.step(2, t, S.day, true); } HALL.closeDay(S.day);
       const a = assets(), df = a - S.dayStart, pl = df - S.worked; S.log.unshift({ day: S.day, play: pl, work: S.worked, total: a }); S.log.length = Math.min(S.log.length, 60); S.best = Math.max(S.best, a); const w = S.worked; S.day++; S.min = MORNING; LIFE.warn = LIFE.lv(); S.dayStart = a; S.worked = 0; S.rolled = 0; HALL.acc = 0; this.home(); $('fade').classList.remove('on'); this.modal(`${S.day - 1}日目の結果`, `<div class="big ${pl >= 0 ? 'plus' : 'minus'}"><i>ホールの収支</i>${sgn(pl)}<small>円</small></div><dl class="kv"><div><dt>バイト代</dt><dd>+${fmt(w)}円</dd></div><div><dt>いまの資産（貯玉こみ）</dt><dd>${fmt(a)}円</dd></div></dl>`, [['新しい朝へ', null]]); };
     if (S.min < CLOSE - 60) this.confirm('今日はもう寝る？', `まだ ${timeStr(S.min)} です。次の日の朝9時まで進みます。<br>体力は回復せず、いまの <b>${Math.ceil(S.hp)}</b> のまま次の日へ。`, () => { go(); }); else go();
   },
   /* 閉店 */
-  closing() { if (this.cl) return; this.cl = true; VEND.close(); if (SEAT.m) { if (SEAT.br && !SEAT.br.canLeave().ok) { this.cl = false; return; } SEAT.leave(true); } SND.beep('door'); this.modal('蛍の光…', '<p class="ctr">本日の営業は終了しました。<br>ご来店ありがとうございました！</p><p class="sub ctr">貯玉カードの中身は、次の日も使えます。</p>', [['店を出る', () => { this.cl = false; this.goHome(); }]], () => { this.cl = false; this.goHome(); }); },
+  closing() { if (this.cl || this.out) return; this.cl = true; VEND.close(); if (SEAT.m) { if (SEAT.br && !SEAT.br.canLeave().ok) { this.cl = false; return; } SEAT.leave(true); } SND.beep('door'); this.modal('蛍の光…', '<p class="ctr">本日の営業は終了しました。<br>ご来店ありがとうございました！</p><p class="sub ctr">貯玉カードの中身は、次の日も使えます。</p>', [['店を出る', () => { this.cl = false; this.goHome(); }]], () => { this.cl = false; this.goHome(); }); },
 
   /* ---- 交換 ---- */
   counter() {
@@ -2040,7 +2057,7 @@ const UI = {
   /* 今日の店の中を、いまの時刻まで進めておく */
   fill() { if (S.rolled !== S.day) { const k = S.min; HALL.roll(S.day); S.rolled = S.day; for (let t = OPEN; t < k; t++) HALL.step(1, t, S.day, true); HALL.step(.5, Math.max(k, OPEN + 1), S.day); } WORLD.people.dirty = true; },
   restart() { S = Object.assign(freshSave(), { set: S.set, jug: S.jug, ryu: S.ryu, guide: S.guide }); HALL.wipe(); HALL.prehistory(); S.rolled = 0; WORLD.drawBoard(); this.fill(); },
-  news() { this.modal('更新履歴', '<h4>v1.19.0</h4><ul class="how"><li>台に座ってから画面が出るまでを速くした</li><li>龍哮に座るとブラウザが再読み込みすることがある不具合への対策（使うメモリを減らした）</li></ul><h4>v1.18.0</h4><ul class="how"><li>遊技・スペック説明の打ち方を元の形に戻し、リール配列はメニューの「リール配列・小役一覧」に</li><li>台の小窓の見た目を、店のメニューにそろえた</li></ul><h4>v1.17.0</h4><ul class="how"><li>ジャグラー3機種のブドウ確率を、解析の推定値に変更</li><li>遊技・スペック説明を1画面で全部見られるように。リール配列を追加し、出玉率はメーカーの予測値に</li><li>ゴッドの追加ゲームが、お客さんの台データでも続くように</li></ul><h4>v1.16.0</h4><ul class="how"><li>台に「遊技・スペック説明」ボタンを追加（全機種）。押すと、その台の説明の紙が見られます</li></ul><h4>v1.15.1</h4><ul class="how"><li>精肉店のバイトは、始めるたびに遊び方を表示するように</li></ul><h4>v1.15.0</h4><ul class="how"><li>はじめてジャグラーに座ると、押す場所と順番を丸と矢印で案内（ジャグラーの設定から、もう一度見られます）</li><li>台の中のデータの、BB・RB・スタートの数字の大きさをそろえました</li></ul><h4>v1.14.1</h4><ul class="how"><li>スマホの横画面で、ジャグラーのスタート回転数が3桁・4桁になると枠からはみ出るのを修正</li><li>ジャグラーのCREDITボタンは、台にメダルが入っていれば押せるように。長押しでCREDITとBETの両方を払い出します</li></ul><h4>v1.14.0</h4><ul class="how"><li>ジャグラーは、席を立ってもBETとCREDITのメダルが台に残るように。忘れたままだと、次に座ったお客さんが使います（閉店と、店を出る時に手放した台のぶんは手元に戻ります）</li><li>ジャグラーの回転数は、3枚で1回転に（1枚掛けなら3回、2枚掛けなら2〜3回目で1回転）</li><li>台の上のデータカウンターは、左に折れ線グラフ、右に当たり履歴</li><li>ゴーゴージャグラー3で、CREDITの払い出し音が鳴らなかったのを修正</li><li>お客さんの歩く速さを少し速く</li></ul><h4>v1.13.0</h4><ul class="how"><li>ホーム画面のメニューに「タイトル画面へ」を追加</li><li>店内の「BIG・REG」の表示を「BB・RB」に変更</li><li>台の上のデータカウンターを見やすく変更。機種名は正式な名前、合成確率は小数第1位まで、差枚の折れ線は赤い線と1000枚ごとの目盛り（最大±5000枚）、当たり履歴はグラフの下に3回分</li><li>ジャグラーのボーナス中は、データカウンターの当たっている方の数字（BBかRB）が点滅</li><li>店内アナウンスの内容を入れ替え。声を大きくし、流れている間は店内の音を少し下げます。設定でアナウンスの音量を変えられます</li><li>打っている人、台を選んで歩く人、朝の列に並ぶ人を増やしました</li></ul><h4>v1.12.0</h4><ul class="how"><li>朝の抽選のあと、自分も番号の所に並んで、列と一緒に入店するように</li><li>台の上のデータカウンターを見やすく。BIG・REG・合成確率・スタート・総回転と、折れ線グラフ・当たり履歴3回を交互に表示</li><li>PCのジャグラーは、左に大きな台、右に差枚のグラフと確率などのデータを表示</li><li>PCは、右クリックを押している間ズーム</li><li>ペカると、近くのお客さんの一部がそちらを見るように</li><li>お客さんは、ボーナス後100G以内で空いたジャグラーや、REGの多い台をねらって座るように</li><li>店内アナウンスを追加（設定でオフにできます）</li><li>外にいても店内の音がもれて聞こえ、ドアが開くと大きくなるように</li><li>バイトに「パーフェクト！」（1gもちがわないと+200円）を追加。「ぴったり」は「上出来」に。お客さんが待つのは12秒まで</li><li>寝ても体力は回復しないように。ゲージの色は50と20で変わります</li><li>大当り中の龍哮に近づくと、ちがう数字が表示されることがあるのを修正</li></ul><h4>v1.11.1</h4><ul class="how"><li>店内のざわめきを、前の音に戻しました</li></ul><h4>v1.11.0</h4><ul class="how"><li>タイトルを「つづきから」と「はじめから」に。設定の「最初からやり直す」はなくなりました</li><li>設定を一般・ジャグラー・龍哮のタブに分けて、横長の画面では横に広く</li><li>タイトル・ホーム・バイト中にBGMを追加</li><li>店内のざわめきを、玉の流れる音や話し声が聞こえる音に作り直し</li><li>お店の横の壁や屋根、となりの建物、通りの続きを追加</li></ul><h4>v1.10.0</h4><ul class="how"><li>時計・体力・お金・ボタンなどの表示を、全体に大きく見やすく</li><li>PCのホーム画面は、右にボタン、左から中央にお店が映るように</li><li>機種の日をやめて、演者の来店・雑誌の取材・実戦ライター・店長おすすめの日を追加</li><li>予定の表示はなくなり、当日の看板と朝の抽選で分かるように</li></ul><h4>v1.9.0</h4><ul class="how"><li>体力を追加。時間や移動、バイトで減り、0になるとゲームオーバー</li><li>自動販売機を作り直し。27本の見本の下のボタンで、飲み物を買えます（売り切れもあり）</li><li>開店前に行くと朝の抽選。10時に番号順で入店し、お客さんも列から入ってきます</li><li>ゲームの1分が現実の3秒に</li><li>お手洗いの間も、ほかの台の回転数・当たり・お客さんの入れかわりが進むように</li><li>バイトは1回3時間・時給1,100円。お客さんは1人15秒まで待ちます</li><li>台データ端末は、画面を直接タップで開くように</li></ul><h4>v1.8.0</h4><ul class="how"><li>歩いているお客さんが、選んだ台に座るように。ハマった人は席を立って、別の台を探したり帰ったりします</li><li>お客さんが店に出入りし、店の前の道も人が通るように</li><li>お客さんが集まってぐるぐる回り続けるのを修正</li><li>ジャグラーの音量をそろえて、店内で遠くからも聞こえるように</li><li>精肉店のバイトを1回1時間・時給1,200円・60秒に変更。ミスの差し引きも追加</li></ul><h4>v1.7.0</h4><ul class="how"><li>ジャグラーの設定に「ペカったらオートを止める」を追加</li><li>♪ボタンは、ジャグラーの音量だけを表示</li><li>ボーナス中に、投入口から1枚だけ入れてレバーが引けるのを修正</li><li>このゲームではジャグラーのミッションを廃止</li></ul><h4>v1.6.0</h4><ul class="how"><li>一時離席中の台は、データカウンターに「一時離席中」と表示</li><li>スマホで、メニューなどのボタンが反応しない時があるのを修正</li><li>ジャグラーを打っている時も、後ろのお客さんや台が動くように</li><li>横画面のジャグラーを中央に寄せて、カメラの穴と重ならないように</li><li>縦画面の上がぼやけるのを対策</li><li>メニューボタンをピンクに統一、まわりの音を少し小さく</li></ul><h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
+  news() { this.modal('更新履歴', '<h4>v1.20.0</h4><ul class="how"><li>店内を歩いていると一瞬止まることがある不具合を修正</li><li>空いている台にお客さんが座らなくなっていたのを修正</li><li>1度閉店まで遊ぶと、次の日から閉店時間になっても閉店しないことがあるのを修正</li><li>お客さんのゴッドジャグラーで、S-ZONEが正しく動かず、データがおかしくなることがあるのを修正</li></ul><h4>v1.19.0</h4><ul class="how"><li>台に座ってから画面が出るまでを速くした</li><li>龍哮に座るとブラウザが再読み込みすることがある不具合への対策（使うメモリを減らした）</li></ul><h4>v1.18.0</h4><ul class="how"><li>遊技・スペック説明の打ち方を元の形に戻し、リール配列はメニューの「リール配列・小役一覧」に</li><li>台の小窓の見た目を、店のメニューにそろえた</li></ul><h4>v1.17.0</h4><ul class="how"><li>ジャグラー3機種のブドウ確率を、解析の推定値に変更</li><li>遊技・スペック説明を1画面で全部見られるように。リール配列を追加し、出玉率はメーカーの予測値に</li><li>ゴッドの追加ゲームが、お客さんの台データでも続くように</li></ul><h4>v1.16.0</h4><ul class="how"><li>台に「遊技・スペック説明」ボタンを追加（全機種）。押すと、その台の説明の紙が見られます</li></ul><h4>v1.15.1</h4><ul class="how"><li>精肉店のバイトは、始めるたびに遊び方を表示するように</li></ul><h4>v1.15.0</h4><ul class="how"><li>はじめてジャグラーに座ると、押す場所と順番を丸と矢印で案内（ジャグラーの設定から、もう一度見られます）</li><li>台の中のデータの、BB・RB・スタートの数字の大きさをそろえました</li></ul><h4>v1.14.1</h4><ul class="how"><li>スマホの横画面で、ジャグラーのスタート回転数が3桁・4桁になると枠からはみ出るのを修正</li><li>ジャグラーのCREDITボタンは、台にメダルが入っていれば押せるように。長押しでCREDITとBETの両方を払い出します</li></ul><h4>v1.14.0</h4><ul class="how"><li>ジャグラーは、席を立ってもBETとCREDITのメダルが台に残るように。忘れたままだと、次に座ったお客さんが使います（閉店と、店を出る時に手放した台のぶんは手元に戻ります）</li><li>ジャグラーの回転数は、3枚で1回転に（1枚掛けなら3回、2枚掛けなら2〜3回目で1回転）</li><li>台の上のデータカウンターは、左に折れ線グラフ、右に当たり履歴</li><li>ゴーゴージャグラー3で、CREDITの払い出し音が鳴らなかったのを修正</li><li>お客さんの歩く速さを少し速く</li></ul><h4>v1.13.0</h4><ul class="how"><li>ホーム画面のメニューに「タイトル画面へ」を追加</li><li>店内の「BIG・REG」の表示を「BB・RB」に変更</li><li>台の上のデータカウンターを見やすく変更。機種名は正式な名前、合成確率は小数第1位まで、差枚の折れ線は赤い線と1000枚ごとの目盛り（最大±5000枚）、当たり履歴はグラフの下に3回分</li><li>ジャグラーのボーナス中は、データカウンターの当たっている方の数字（BBかRB）が点滅</li><li>店内アナウンスの内容を入れ替え。声を大きくし、流れている間は店内の音を少し下げます。設定でアナウンスの音量を変えられます</li><li>打っている人、台を選んで歩く人、朝の列に並ぶ人を増やしました</li></ul><h4>v1.12.0</h4><ul class="how"><li>朝の抽選のあと、自分も番号の所に並んで、列と一緒に入店するように</li><li>台の上のデータカウンターを見やすく。BIG・REG・合成確率・スタート・総回転と、折れ線グラフ・当たり履歴3回を交互に表示</li><li>PCのジャグラーは、左に大きな台、右に差枚のグラフと確率などのデータを表示</li><li>PCは、右クリックを押している間ズーム</li><li>ペカると、近くのお客さんの一部がそちらを見るように</li><li>お客さんは、ボーナス後100G以内で空いたジャグラーや、REGの多い台をねらって座るように</li><li>店内アナウンスを追加（設定でオフにできます）</li><li>外にいても店内の音がもれて聞こえ、ドアが開くと大きくなるように</li><li>バイトに「パーフェクト！」（1gもちがわないと+200円）を追加。「ぴったり」は「上出来」に。お客さんが待つのは12秒まで</li><li>寝ても体力は回復しないように。ゲージの色は50と20で変わります</li><li>大当り中の龍哮に近づくと、ちがう数字が表示されることがあるのを修正</li></ul><h4>v1.11.1</h4><ul class="how"><li>店内のざわめきを、前の音に戻しました</li></ul><h4>v1.11.0</h4><ul class="how"><li>タイトルを「つづきから」と「はじめから」に。設定の「最初からやり直す」はなくなりました</li><li>設定を一般・ジャグラー・龍哮のタブに分けて、横長の画面では横に広く</li><li>タイトル・ホーム・バイト中にBGMを追加</li><li>店内のざわめきを、玉の流れる音や話し声が聞こえる音に作り直し</li><li>お店の横の壁や屋根、となりの建物、通りの続きを追加</li></ul><h4>v1.10.0</h4><ul class="how"><li>時計・体力・お金・ボタンなどの表示を、全体に大きく見やすく</li><li>PCのホーム画面は、右にボタン、左から中央にお店が映るように</li><li>機種の日をやめて、演者の来店・雑誌の取材・実戦ライター・店長おすすめの日を追加</li><li>予定の表示はなくなり、当日の看板と朝の抽選で分かるように</li></ul><h4>v1.9.0</h4><ul class="how"><li>体力を追加。時間や移動、バイトで減り、0になるとゲームオーバー</li><li>自動販売機を作り直し。27本の見本の下のボタンで、飲み物を買えます（売り切れもあり）</li><li>開店前に行くと朝の抽選。10時に番号順で入店し、お客さんも列から入ってきます</li><li>ゲームの1分が現実の3秒に</li><li>お手洗いの間も、ほかの台の回転数・当たり・お客さんの入れかわりが進むように</li><li>バイトは1回3時間・時給1,100円。お客さんは1人15秒まで待ちます</li><li>台データ端末は、画面を直接タップで開くように</li></ul><h4>v1.8.0</h4><ul class="how"><li>歩いているお客さんが、選んだ台に座るように。ハマった人は席を立って、別の台を探したり帰ったりします</li><li>お客さんが店に出入りし、店の前の道も人が通るように</li><li>お客さんが集まってぐるぐる回り続けるのを修正</li><li>ジャグラーの音量をそろえて、店内で遠くからも聞こえるように</li><li>精肉店のバイトを1回1時間・時給1,200円・60秒に変更。ミスの差し引きも追加</li></ul><h4>v1.7.0</h4><ul class="how"><li>ジャグラーの設定に「ペカったらオートを止める」を追加</li><li>♪ボタンは、ジャグラーの音量だけを表示</li><li>ボーナス中に、投入口から1枚だけ入れてレバーが引けるのを修正</li><li>このゲームではジャグラーのミッションを廃止</li></ul><h4>v1.6.0</h4><ul class="how"><li>一時離席中の台は、データカウンターに「一時離席中」と表示</li><li>スマホで、メニューなどのボタンが反応しない時があるのを修正</li><li>ジャグラーを打っている時も、後ろのお客さんや台が動くように</li><li>横画面のジャグラーを中央に寄せて、カメラの穴と重ならないように</li><li>縦画面の上がぼやけるのを対策</li><li>メニューボタンをピンクに統一、まわりの音を少し小さく</li></ul><h4>v1.5.0</h4><ul class="how"><li>ジャグラーに「一時離席」を追加。台を取ったまま店内を歩けます（ほかの台では遊べません）</li><li>台を見ながら歩いて探すお客さんが3人増え、そのぶんジャグラーで打つ人を減らしました</li><li>スマホで、メニューが指を離すと閉じてしまうのを修正</li><li>スマホの横画面で「席を立つ」が反応しにくいのを対策</li><li>打っている時のまわりの音を小さく</li></ul><h4>v1.4.0</h4><ul class="how"><li>全部の台のデータが、どれだけ離れていてもリアルタイムで1ずつ増えるように</li><li>スタートは、ボーナスが終わった時に0へ戻るように</li><li>お客さんの人数を少し減らしました</li><li>ジャグラーで財布の金額が点滅していたのを修正</li><li>ジャグラーと龍哮の設定を、パチライフの設定にまとめました</li><li>ジャグラーと、打っている時のまわりの音を大きく（まわりの台の本当の音が聞こえます）</li><li>天井のふちのチラつき、床の帯、服のしわや柄、向かいの街、龍哮の横画面の見た目を改善</li></ul><h4>v1.3.0</h4><ul class="how"><li>龍哮：ステージで玉がよく揺れて、左・中・右に落ちるように</li><li>龍哮：釘の跳ね返りを少し強く（釘も調整）</li><li>龍哮：リーチが外れたら曲が元に戻るように</li><li>お客さんもペカったら1枚掛けに（3枚のままの人もいる）</li><li>着席中の店内の音を少し大きく</li></ul><h4>v1.2.0</h4><ul class="how"><li>ボーナス中の枚数表示が14枚多かったのを修正</li><li>ペカっただけで「大当り中」になるのを修正（7が揃ってから）</li><li>たまに固まる不具合を修正</li><li>近づいてもお客さんが消えないように</li><li>第3停止ボタンをネジネジしてペカを楽しむお客さんが登場</li><li>歩いている時のペカの音を少し大きく</li></ul><h4>v1.1.1</h4><ul class="how"><li>店内のざわめきを少し小さく（台の音が聞き取りやすく）</li></ul><h4>v1.1.0</h4><ul class="how"><li>お客さんの台が、自分で打つ台と同じ動き・演出・音で動くように</li><li>お客さんの手が、レバーやボタン、ハンドルを本当に操作するように</li><li>近くの台の音を大きく</li><li>PCで席を立ったあと動けなくなる不具合を修正</li></ul><h4>v1.0.0</h4><ul class="how"><li>ホール「クロード」グランドオープン！</li><li>ジャグラー4機種40台＋e 龍哮10台</li><li>精肉店のバイト、イベント日、台データ、景品交換</li></ul>', [['とじる', null]]); }
 };
 
 /* ============================================================
@@ -2090,14 +2107,14 @@ function loop(t) {
   if (MODE === 'hall' && S.min >= CLOSE && !UI.cl) UI.closing(); if (MODE === 'seat' && S.min >= CLOSE && SEAT.br && !UI.cl) UI.closing();
   LIFE.check();
   /* 時計：現実の3秒で1分。小窓を開いている間は止まる。歩いている間は、体力が少し早く減る */
-  if (!UI.open && !UI.wc && !LIFE.dead && (MODE === 'hall' || MODE === 'seat' && SEAT.br && !SEAT.busy)) { const m = rt * RATE; HALL.advance(m); if (!(MORN.hold() && S.hp <= 5)) LIFE.drain(m, MODE === 'hall' && !VEND.on && PLAYER.v > .2 ? 1.35 : 1); }
+  if (!UI.open && !UI.wc && !UI.out && !LIFE.dead && (MODE === 'hall' || MODE === 'seat' && SEAT.br && !SEAT.busy)) { const m = rt * RATE; HALL.advance(m); if (!(MORN.hold() && S.hp <= 5)) LIFE.drain(m, MODE === 'hall' && !VEND.on && PLAYER.v > .2 ? 1.35 : 1); }
   if (MODE === 'seat' && (HALL.hu = (HALL.hu || 0) - dt) < 0) { HALL.hu = .5; UI.hud(); }
   if (MODE === 'hall') { if (VEND.on) { if (!UI.open) VEND.update(dt); } else if (!UI.open) { PLAYER.update(dt); if (MORN.hold()) FOCUS.set(null); else FOCUS.update(dt); } if ((HALL.hu = (HALL.hu || 0) - dt) < 0) { HALL.hu = .3; UI.hud(); } }
   /* 台の準備を待つ間（目線が台の前に着いた後）は、店内の描き直しを減らして、読み込みに力を回す。
      龍哮は着席中に店内が見えないので、描き直しを止めて、店の画像と描画用のメモリをいったん返す（スマホの再読み込み対策） */
   { const seat = MODE === 'seat' && SEAT.m, pachi = seat && !TYPES[SEAT.m.type].slot, load = seat && SEAT.busy && !SEAT.br && SEAT.cam && SEAT.cam.t >= 1;
     if (!pachi && SEAT.freed) { SEAT.freed = false; WORLD.fps.cool = 3; }
-    if (pachi && (load || SEAT.freed || !SEAT.busy && SEAT.br)) { if (!SEAT.freed) { SEAT.freed = true; WORLD.free(); } return; }
+    if (pachi && (load || SEAT.freed || !SEAT.busy && SEAT.br)) { if (!SEAT.freed) { SEAT.freed = true; WORLD.dropGpu(); } return; }
     if (load) { WORLD.fps.cool = 2; if ((SEAT.wt += dt) < .25) return; dt = Math.min(SEAT.wt, .25); SEAT.wt = 0; } }
   try { CROWD.update(dt); } catch (e) { console.warn(e); }
   /* 座っている間、後ろの店内は台に力を回すため控えめに。ジャグラー：1秒に12コマまで（重い端末ではさらに減らす）。龍哮：後ろが見えないので止め絵 */
