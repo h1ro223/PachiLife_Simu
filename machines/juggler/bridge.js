@@ -133,6 +133,8 @@
 
   /* 三本線のメニューは、店のメニューにまとめた */
   openModal = function () { H.menu(); };
+  /* ブドウ確率は、店の台データ（TYPES）の値を使う（元の台のファイルは変えない） */
+  for (const id in MACHINES) { const g = H.grapes(id); if (g) MACHINES[id].settings.forEach((s, i) => { s.grape = 1 / g[i]; }); }
 /* ボタンは指を離した時に反応させる（置いた時に開くと、離した時のタップで閉じてしまう） */
   for (const [id, f] of [['btnMenu', () => H.menu()], ['btnVolPop', () => H.menu(true)], ['btnPayback', () => H.stepAway()]]) { const v = document.getElementById(id); if (v) for (const t of ['pointerdown', 'click']) v.addEventListener(t, e => { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'click') { audio.ensure(); f(); } }, true); }
   H.tapFix(document, '#btnMenu, #btnVolPop, #btnPayback, #btnSpec, #bonusGraph, .sub-overlay button');
