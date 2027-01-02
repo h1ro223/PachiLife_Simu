@@ -133,8 +133,33 @@
   const sb = document.createElement('button'); sb.id = 'btnSpec'; sb.setAttribute('aria-label', '遊技・スペック説明'); sb.innerHTML = '遊技・<br>スペック'; $('btnData').after(sb);
   sb.addEventListener('click', () => { App.holding = false; H.sheet(); });
   $('btnLend').innerHTML = `<b>貸玉</b><small>${R.cost}円 ${R.balls}玉</small>`;
-  App.boot().then(() => {
+  /* 座る時に画面が止まらないように：起動の最初の描画では、描かずにシェーダーの準備だけを頼む。
+     ブラウザが裏で並行して準備している間は待ち、できてから液晶・筐体の順に分けて描く */
+  const nap = (ms) => new Promise(r => setTimeout(r, ms)); let dry = null;
+  const _bind = App.bind; App.bind = function (...a) { const r = this.r, real = r.render; dry = { real }; r.render = (s, c) => { /* 見えている物だけを準備する */ s.traverse = (f) => s.traverseVisible(o => { if (o.layers.test(c.layers)) f(o); }); try { r.compile(s, c); } finally { delete s.traverse; } }; return _bind.apply(this, a); };
+  const _play = App.frame; App.frame = function (t) { if (dry) { this.last = t; return; } _play.call(this, t); };
+  const warm = async () => {
+    if (!dry) return; const r = App.r, t0 = performance.now();
+    try {
+      while (performance.now() - t0 < 8000 && !r.info.programs.every(p => p.isReady())) await nap(30);
+      /* 仕上げの確認も1本ずつ。まとめてやると、そこで止まる */
+      let t = performance.now(); for (const p of [...r.info.programs]) { p.getUniforms(); p.getAttributes(); if (performance.now() - t > 10) { await nap(0); t = performance.now(); } }
+    } catch (e) { /* 調べられない時は、そのまま描く */ }
+    r.render = dry.real; App.lcd.render(.02); await nap(20); App.draw(); await nap(20); dry = null;
+  };
+  /* PC：店がもう作ってある龍哮の音を、台でも使い回す（座るたびに作り直さない） */
+  const _unlock = App.start; App.start = function () {
+    const A = this.audio, q = H.ryuSound && H.ryuSound();
+    if (q && A) { const build = A.build; A.build = async function () {
+      for (let i = 0; i < 120 && !q.ready; i++) await nap(50); if (!q.ready) { delete this.build; return build.call(this); }
+      Object.assign(this.buf, q.buf); this.song = (n) => q.song(n); this.ready = true; if (this.want) this.startSong(this.want, .3);
+      for (const n of ['moon', 'reach', 'dawn', 'sp1', 'zone', 'bonus', 'sp2', 'sp3', 'rush', 'lt']) { if (!this.ctx || this.ctx.state === 'closed') return; await q.song(n); await nap(120); }
+    }; }
+    _unlock.call(this);
+  };
+  App.boot().then(async () => {
     if (!App.machine) { H.ready(BR); return; }
+    await warm();
     App.start();
     H.ready(BR);
     startGuide();
