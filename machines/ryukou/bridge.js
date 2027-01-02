@@ -5,6 +5,8 @@
   H.tapFix(document, 'button');
   const R = info.rate === 1 ? { yen: 1, cost: 200, balls: 200 } : { yen: 4, cost: 500, balls: 125 };
   App.yen = R.yen;
+  /* 席を立つ時に、画像用のキャンバスをすぐ手放せるように覚えておく（iPhoneは、閉じたページのぶんをなかなか空けないことがある） */
+  const made = [], _ce = document.createElement.bind(document); document.createElement = (t, o) => { const e = _ce(t, o); if (String(t).toLowerCase() === 'canvas') made.push(e); return e; };
   /* 店用の釘：渋い=約12回・普通=約15回・甘い=約18回（1,000円あたり） */
   const NS = window.RY.NAIL_SETS; NS.tight.opt = { heso: 11.3, jump: 0.2, yori: 2.4, warpCut: 4.6 }; NS.normal.opt = { heso: 11.6, jump: 0.3, yori: 1.4, warpCut: 3.2 }; NS.sweet.opt = { heso: 11.9, jump: 0.4, yori: 1.2, warpCut: 1.2 };
   const css = document.createElement('style'); css.textContent = `
@@ -50,7 +52,7 @@
       if (m.spin || m.holds.length) return { ok: true, warn: 'まだ図柄が変動中（保留あり）です。本当に席を立つ？' };
       return { ok: true };
     },
-    leave() { App.auto = App.holding = false; const n = App.world ? App.world.balls.length : 0; Save.data.fired = Math.max(0, Save.data.fired - n); const m = Save.data.balls + n; Save.store(); cancelAnimationFrame(App.raf); try { const c = App.audio && (App.audio.ctx || App.audio.ac); c && c.close && c.close(); } catch (e) { /* 無視 */ } try { App.r.dispose(); App.r.forceContextLoss(); } catch (e) { /* 無視 */ } return { stock: m }; },
+    leave() { App.auto = App.holding = false; const n = App.world ? App.world.balls.length : 0; Save.data.fired = Math.max(0, Save.data.fired - n); const m = Save.data.balls + n; Save.store(); cancelAnimationFrame(App.raf); try { const c = App.audio && (App.audio.ctx || App.audio.ac); c && c.close && c.close(); } catch (e) { /* 無視 */ } try { App.r.dispose(); App.r.forceContextLoss(); } catch (e) { /* 無視 */ } try { App.audio.songs = {}; App.audio.buf = {}; for (const c of [...made, ...document.querySelectorAll('canvas')]) c.width = c.height = 0; made.length = 0; } catch (e) { /* 無視 */ } return { stock: m }; },
     pause(on) { if (on) { App.holding = false; App.paused = true; } else App.close(); },
     /* 店の設定画面から：その場で反映する */
     apply(p, k, end) { const s = Save.data.set; s[k] = p[k]; if (k === 'bgm' || k === 'se') { App.audio.volumes(); if (end && k === 'se') App.audio.se('hold'); } else if (k === 'senbare') App.machine.senbare = p[k]; else if (k === 'flash') App.lcd.soft = !p[k]; if (end) Save.store(); },
