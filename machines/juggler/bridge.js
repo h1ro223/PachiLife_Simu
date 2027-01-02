@@ -71,6 +71,20 @@
   const _save = saveGame; saveGame = function () { zero(); _save(); if (lastTotal === null) lastTotal = state.counts.total; const n = state.counts.total - lastTotal; lastTotal = state.counts.total; H.played(Math.max(0, n)); };
 
   const css = document.createElement('style'); css.textContent = `
+    /* 台の小窓（ヘルプ・リール配列・小役一覧・サウンドルームなど）は、店の小窓と同じ見た目にする */
+    @font-face{font-family:"Dela Gothic One";src:url("../../assets/font/dela.woff2") format("woff2");font-display:swap}
+    .sub-overlay,#payOverlay{background:#0009;padding:10px 12px}
+    .sub-overlay .sub-modal,#payOverlay #payModal{width:100%;max-width:470px!important;max-height:100%;padding:0 16px 16px;color:#fff3e6;background:linear-gradient(#2c1c16,#1a110e);border:1px solid #ffb98a44;border-radius:20px;box-shadow:0 20px 60px #000b;overscroll-behavior:contain}
+    .sub-modal h2,#payModal h2{position:sticky;top:0;z-index:2;flex:none;margin:0 -16px 12px;padding:14px 58px 10px 18px;text-align:left;font:400 19px/1.3 "Dela Gothic One","Hiragino Kaku Gothic StdN",sans-serif;letter-spacing:0;color:#fff3e6;background:linear-gradient(90deg,#c4482a88,#c4482a00),#2c1c16}
+    .pop-x{position:absolute;right:8px;top:5px;width:42px;height:42px;font-size:25px;font-family:sans-serif;line-height:1;color:#fff3e6;background:none;border:0}
+    .sub-modal .menu-btn{min-height:48px;text-align:center;background:#3a2a24;border:1px solid rgba(255,190,140,.22);border-radius:12px;color:#fff3e6}
+    .sub-modal .menu-btn::after{content:none}
+    .sub-modal .menu-btn small{color:#cdb8a6}
+    .sub-modal .sub-close,#payModal #btnClosePay{min-height:48px;font-size:15px;color:#fff3e6;background:#4a3730;border:0;border-radius:13px;box-shadow:0 3px 0 #1f1512}
+    .sub-modal .sr-btn,.sub-modal .sr-mtab,.sub-modal .sr-track{background:#3a2a24;border-color:rgba(255,190,140,.22)}
+    .sub-modal .sr-btn.on{border-color:var(--seg-green)}.sub-modal .sr-mtab.on{border-color:var(--gold)}.sub-modal .sr-track.playing{border-color:var(--seg-green)}
+    #payModal #payTable td,.sub-modal .rg-head{border-color:rgba(255,190,140,.22)}
+    #payModal .pay-note{color:#cdb8a6}
     .dp-grid .dp-label{letter-spacing:0}.dp-grid .dp-item{min-width:0;padding-left:1px!important;padding-right:1px!important}
     /* スタートは4桁まで入るように、BB・RBより広く。せまい画面では、3つの数字を同じ大きさのまま縮める */
     .dp-grid{flex:1.15;container-type:inline-size}#app.wide .bg-cell{width:6px}.dp-side .dp-item{padding:2px 4px;gap:2px}.dp-grid .dp-item{flex:1 1 0}.dp-grid .dp-item:nth-child(3){flex:1.8 1 0}.dp-grid .dp-num{font-size:min(16px,12cqw);letter-spacing:.5px}
@@ -189,6 +203,16 @@
     /* 一時離席の右に、台の説明の紙を開くボタン */
     const sb = document.createElement('button'); sb.className = 'sub-btn'; sb.id = 'btnSpec'; sb.innerHTML = '遊技・スペック<small>説明</small>'; document.getElementById('btnPayback').after(sb);
     for (const t of ['pointerdown', 'click']) sb.addEventListener(t, e => { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'click') { audio.ensure(); H.sheet(); } }, true);
+    /* 小窓の見出し・右上の×・下の「とじる」も、店の小窓にそろえる */
+    document.querySelector('#helpModal h2').textContent = 'リール配列・小役一覧';
+    for (const m of document.querySelectorAll('.sub-modal, #payModal')) {
+      const h = m.querySelector('h2'), c = m.querySelector(':scope > .sub-close:last-child, :scope > #btnClosePay');
+      if (!h || !c) continue; if (c.textContent === '閉じる') c.textContent = 'とじる';
+      const x = document.createElement('button'); x.className = 'pop-x'; x.textContent = '×'; x.setAttribute('aria-label', 'とじる'); x.addEventListener('click', () => c.click()); h.appendChild(x);
+    }
+    /* 小窓を開いている間は、店の上の段も暗くする（店の小窓と同じ） */
+    const pops = [...document.querySelectorAll('.sub-overlay, #payOverlay')], mo = new MutationObserver(() => H.dim(pops.some(o => !o.hidden)));
+    for (const o of pops) mo.observe(o, { attributes: true, attributeFilter: ['hidden'] });
     const w = document.querySelectorAll('.wallet-item'); w[1].querySelector('.w-label').textContent = 'この台の投資';
     if (w[2]) w[2].querySelector('.w-label').textContent = '財布'; if (w[3]) w[3].style.display = 'none';
     /* 元の画面更新が同じ欄に「回収 0」を書いて点滅していたので、書き先を分ける */
